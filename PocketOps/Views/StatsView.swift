@@ -16,7 +16,7 @@ struct StatsView: View {
                         Image(systemName: "server.rack")
                             .font(.largeTitle)
                             .foregroundStyle(.secondary)
-                        Text("Chưa có server nào. Thêm ở tab Hosts.")
+                        Text(ui.t("Chưa có server nào. Thêm ở tab Hosts.", "No servers yet. Add one in Hosts."))
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

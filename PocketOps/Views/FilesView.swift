@@ -71,7 +71,7 @@ struct FilesView: View {
                         }
 
                         if isLoading {
-                            ProgressView("Đang tải...")
+                            ProgressView(ui.t("Đang tải...", "Loading..."))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         } else {
                             List(items) { item in
@@ -122,7 +122,7 @@ struct FilesView: View {
                             .scrollContentBackground(.hidden)
                         }
                     } else {
-                        Text("Chọn hoặc thêm server ở tab Hosts.")
+                        Text(ui.t("Chọn hoặc thêm server ở tab Hosts.", "Select or add a server in Hosts."))
                             .foregroundStyle(.secondary)
                             .padding(.top, 80)
                     }

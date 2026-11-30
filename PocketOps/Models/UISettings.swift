@@ -1,5 +1,12 @@
 import SwiftUI
 
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case vi = "Tiếng Việt"
+    case en = "English"
+
+    var id: String { rawValue }
+}
+
 enum AccentChoice: String, CaseIterable, Identifiable {
     case coral = "Đỏ cam (ServerCat)"
     case cyan = "Xanh Cyan"
@@ -56,6 +63,15 @@ final class UISettings: ObservableObject {
     @AppStorage("ui_accent") var accentRaw: String = AccentChoice.coral.rawValue
     @AppStorage("ui_poll_sec") var pollIntervalSec: Double = 2.0
     @AppStorage("status_auto_compact") var autoCompactStatus: Bool = true
+    @AppStorage("app_lang") var languageRaw: String = AppLanguage.vi.rawValue
+
+    var language: AppLanguage {
+        AppLanguage(rawValue: languageRaw) ?? .vi
+    }
+
+    func t(_ vi: String, _ en: String) -> String {
+        language == .vi ? vi : en
+    }
 
     @AppStorage("mon_cpu_matrix") var showCpuMatrix: Bool = true
     @AppStorage("mon_memory_cache") var showMemoryCache: Bool = true

@@ -43,7 +43,7 @@ struct VNCView: View {
                         }
                     }
 
-                    Button(rfb.isConnected ? "Ngắt" : "Kết nối") {
+                    Button(rfb.isConnected ? ui.t("Ngắt", "Disconnect") : ui.t("Kết nối", "Connect")) {
                         if rfb.isConnected {
                             disconnectAll()
                         } else if let profile {
@@ -119,13 +119,13 @@ struct VNCView: View {
                                     .font(.system(size: 32))
                                     .foregroundStyle(ui.accent)
                             }
-                            Text(profile.map { "\($0.host):\($0.vncPort)" } ?? "Chưa chọn server")
+                            Text(profile.map { "\($0.host):\($0.vncPort)" } ?? ui.t("Chưa chọn server", "No server selected"))
                                 .font(.headline.monospaced())
                             if let profile {
                                 Button {
                                     connectRemoteVnc(profile: profile)
                                 } label: {
-                                    Label("Kết nối VNC", systemImage: "play.fill")
+                                    Label(ui.t("Kết nối VNC", "Connect VNC"), systemImage: "play.fill")
                                         .font(.subheadline.bold())
                                         .padding(.horizontal, 20)
                                         .padding(.vertical, 12)
@@ -146,7 +146,7 @@ struct VNCView: View {
                                         showKeyboardInput.toggle()
                                         keyboardFocused = showKeyboardInput
                                     } label: {
-                                        Label(showKeyboardInput ? "Ẩn bàn phím" : "Bật bàn phím", systemImage: "keyboard")
+                                        Label(showKeyboardInput ? ui.t("Ẩn bàn phím", "Hide Keyboard") : ui.t("Bật bàn phím", "Show Keyboard"), systemImage: "keyboard")
                                     }
 
                                     Button {
@@ -154,13 +154,13 @@ struct VNCView: View {
                                             rfb.sendText(str)
                                         }
                                     } label: {
-                                        Label("Paste lên VNC", systemImage: "doc.on.clipboard")
+                                        Label(ui.t("Paste lên VNC", "Paste to VNC"), systemImage: "doc.on.clipboard")
                                     }
 
                                     Button {
                                         rfb.sendCtrlAltDel()
                                     } label: {
-                                        Label("Gửi Ctrl+Alt+Del", systemImage: "command")
+                                        Label(ui.t("Gửi Ctrl+Alt+Del", "Send Ctrl+Alt+Del"), systemImage: "command")
                                     }
 
                                     Button {
@@ -174,7 +174,7 @@ struct VNCView: View {
                                     Button(role: .destructive) {
                                         exitFullscreen()
                                     } label: {
-                                        Label("Thoát toàn màn hình", systemImage: "arrow.down.right.and.arrow.up.left")
+                                        Label(ui.t("Thoát toàn màn hình", "Exit Fullscreen"), systemImage: "arrow.down.right.and.arrow.up.left")
                                     }
                                 } label: {
                                     Image(systemName: "ellipsis")

@@ -30,13 +30,28 @@ struct PocketOpsApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var store = HostStore()
     @StateObject private var ui = UISettings()
+    @State private var showSplash = true
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environmentObject(store)
-                .environmentObject(ui)
-                .preferredColorScheme(.dark)
+            ZStack {
+                if showSplash {
+                    SplashView()
+                        .transition(.opacity)
+                } else {
+                    ContentView()
+                        .transition(.opacity)
+                }
+            }
+            .environmentObject(store)
+            .environmentObject(ui)
+            .preferredColorScheme(.dark)
+            .task {
+                try? await Task.sleep(for: .milliseconds(1100))
+                withAnimation(.easeOut(duration: 0.35)) {
+                    showSplash = false
+                }
+            }
         }
     }
 }

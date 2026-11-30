@@ -7,40 +7,47 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Giao diện (Native iOS)") {
-                    Toggle("Nền đen thuần (Pure Black)", isOn: $ui.pureBlackBg)
-                    Toggle("Thu gọn Status khi có ≥ 2 server", isOn: $ui.autoCompactStatus)
-                    Picker("Màu nhấn", selection: $ui.accentRaw) {
+                Section(ui.t("Ngôn ngữ", "Language")) {
+                    Picker(ui.t("Ngôn ngữ hiển thị", "Display Language"), selection: $ui.languageRaw) {
+                        ForEach(AppLanguage.allCases) { lang in
+                            Text(lang.rawValue).tag(lang.rawValue)
+                        }
+                    }
+                }
+
+                Section(ui.t("Giao diện (Native iOS)", "Appearance (Native iOS)")) {
+                    Toggle(ui.t("Nền đen thuần (Pure Black)", "Pure Black Background"), isOn: $ui.pureBlackBg)
+                    Toggle(ui.t("Thu gọn Status khi có ≥ 2 server", "Auto-compact Status (≥ 2 servers)"), isOn: $ui.autoCompactStatus)
+                    Picker(ui.t("Màu nhấn", "Accent Color"), selection: $ui.accentRaw) {
                         ForEach(AccentChoice.allCases) { choice in
                             Text(choice.rawValue).tag(choice.rawValue)
                         }
                     }
                 }
 
-                Section("Tần suất cập nhật") {
-                    Picker("Chu kỳ lấy thông số", selection: $ui.pollIntervalSec) {
-                        Text("1 giây").tag(1.0)
-                        Text("2 giây").tag(2.0)
-                        Text("3 giây").tag(3.0)
-                        Text("5 giây").tag(5.0)
+                Section(ui.t("Tần suất cập nhật", "Refresh Interval")) {
+                    Picker(ui.t("Chu kỳ lấy thông số", "Poll Interval"), selection: $ui.pollIntervalSec) {
+                        Text(ui.t("1 giây", "1s")).tag(1.0)
+                        Text(ui.t("2 giây", "2s")).tag(2.0)
+                        Text(ui.t("3 giây", "3s")).tag(3.0)
+                        Text(ui.t("5 giây", "5s")).tag(5.0)
                     }
                     .pickerStyle(.segmented)
                 }
 
                 Section("Terminal (SSH)") {
-                    Picker("Phong cách màu", selection: $ui.terminalThemeRaw) {
+                    Picker(ui.t("Phong cách màu", "Color Theme"), selection: $ui.terminalThemeRaw) {
                         ForEach(TerminalTheme.allCases) { t in
                             Text(t.rawValue).tag(t.rawValue)
                         }
                     }
-                    Picker("Kiểu chữ", selection: $ui.terminalFontName) {
+                    Picker(ui.t("Kiểu chữ", "Font Family"), selection: $ui.terminalFontName) {
                         Text("Menlo").tag("Menlo")
                         Text("Courier New").tag("CourierNewPSMT")
                         Text("SF Mono").tag("SFMono-Regular")
                     }
-                    Stepper("Cỡ chữ: \(Int(ui.terminalFontSize)) pt", value: $ui.terminalFontSize, in: 10...22, step: 1)
+                    Stepper(ui.t("Cỡ chữ: \(Int(ui.terminalFontSize)) pt", "Font Size: \(Int(ui.terminalFontSize)) pt"), value: $ui.terminalFontSize, in: 10...22, step: 1)
 
-                    // Live Terminal Demo Preview
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
                             Circle().fill(Color.red.opacity(0.85)).frame(width: 8, height: 8)
@@ -69,7 +76,7 @@ weans@server:~$ █
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.12), lineWidth: 1))
                 }
 
-                Section("Tùy chỉnh các Monitor hiển thị") {
+                Section(ui.t("Tùy chỉnh các Monitor hiển thị", "Visible Monitors")) {
                     Toggle("CPU Matrix & Load (SYS / USER / IOWAIT)", isOn: $ui.showCpuMatrix)
                     Toggle("Memory, Page Cache & Swap", isOn: $ui.showMemoryCache)
                     Toggle("Network Speed & Total Traffic", isOn: $ui.showNetwork)
@@ -77,10 +84,10 @@ weans@server:~$ █
                     Toggle("Top Processes (CPU / MEM)", isOn: $ui.showProcesses)
                 }
             }
-            .navigationTitle("Tùy chỉnh UI")
+            .navigationTitle(ui.t("Tùy chỉnh UI", "Settings"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Xong") { dismiss() }
+                    Button(ui.t("Xong", "Done")) { dismiss() }
                 }
             }
         }

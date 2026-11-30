@@ -15,7 +15,7 @@ struct HostsView: View {
                         Image(systemName: "server.rack")
                             .font(.largeTitle)
                             .foregroundStyle(.secondary)
-                        Text("Chưa có server nào. Nhấn + để thêm.")
+                        Text(ui.t("Chưa có server nào. Nhấn + để thêm.", "No servers yet. Tap + to add one."))
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -75,7 +75,7 @@ struct HostsView: View {
                         Button {
                             editingHost = host
                         } label: {
-                            Label("Sửa", systemImage: "pencil")
+                            Label(ui.t("Sửa", "Edit"), systemImage: "pencil")
                         }
                         .tint(.blue)
                     }
@@ -112,6 +112,7 @@ struct HostsView: View {
 
 private struct HostEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var ui: UISettings
     let existing: ServerProfile?
     let onSave: (ServerProfile) -> Void
 
@@ -142,38 +143,38 @@ private struct HostEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Server") {
-                    TextField("Tên gợi nhớ (vd: Server Nhà)", text: $name)
-                    TextField("IP hoặc Hostname *", text: $host)
+                Section(ui.t("Server", "Server")) {
+                    TextField(ui.t("Tên gợi nhớ (vd: Server Nhà)", "Display Name (e.g. Home Server)"), text: $name)
+                    TextField(ui.t("IP hoặc Hostname *", "IP or Hostname *"), text: $host)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     TextField("SSH Port", text: $sshPort)
                         .keyboardType(.numberPad)
                 }
-                Section("Xác thực SSH") {
+                Section(ui.t("Xác thực SSH", "SSH Authentication")) {
                     TextField("Username *", text: $username)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    SecureField("Mật khẩu SSH", text: $password)
-                    TextField("Private Key (tùy chọn)", text: $privateKey, axis: .vertical)
+                    SecureField(ui.t("Mật khẩu SSH", "SSH Password"), text: $password)
+                    TextField(ui.t("Private Key (tùy chọn)", "Private Key (optional)"), text: $privateKey, axis: .vertical)
                         .lineLimit(3...6)
                         .font(.system(.caption, design: .monospaced))
                 }
                 Section("VNC") {
-                    TextField("VNC Port (5900 hoặc 5901)", text: $vncPort)
+                    TextField(ui.t("VNC Port (5900 hoặc 5901)", "VNC Port (5900 or 5901)"), text: $vncPort)
                         .keyboardType(.numberPad)
-                    SecureField("Mật khẩu VNC", text: $vncPassword)
-                    Toggle("Tunnel VNC qua SSH (khuyên dùng)", isOn: $vncOverSsh)
+                    SecureField(ui.t("Mật khẩu VNC", "VNC Password"), text: $vncPassword)
+                    Toggle(ui.t("Tunnel VNC qua SSH (khuyên dùng)", "Tunnel VNC over SSH (recommended)"), isOn: $vncOverSsh)
                 }
             }
-            .navigationTitle(existing == nil ? "Thêm Server" : "Chỉnh sửa Server")
+            .navigationTitle(existing == nil ? ui.t("Thêm Server", "Add Server") : ui.t("Chỉnh sửa Server", "Edit Server"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Hủy") { dismiss() }
+                    Button(ui.t("Hủy", "Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Lưu") {
+                    Button(ui.t("Lưu", "Save")) {
                         let profile = ServerProfile(
                             id: existing?.id ?? UUID(),
                             name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? host : name.trimmingCharacters(in: .whitespacesAndNewlines),
