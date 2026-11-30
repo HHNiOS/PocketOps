@@ -195,7 +195,7 @@ struct SSHView: View {
     }
 
     private func dismissKeyboard() {
-        activeTab?.session.terminalView?.resignFirstResponder()
+        _ = activeTab?.session.terminalView?.resignFirstResponder()
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
@@ -274,7 +274,7 @@ final class SSHSessionModel: ObservableObject {
                     }
                     if let tvCols = await MainActor.run(body: { self.terminalView?.getTerminal().cols }),
                        let tvRows = await MainActor.run(body: { self.terminalView?.getTerminal().rows }) {
-                        try? await outbound.changeSize(width: max(10, tvCols), height: max(5, tvRows), pixelWidth: 0, pixelHeight: 0)
+                        try? await outbound.changeSize(cols: max(10, tvCols), rows: max(5, tvRows), pixelWidth: 0, pixelHeight: 0)
                     }
                     for try await chunk in inbound {
                         switch chunk {
@@ -315,8 +315,8 @@ final class SSHSessionModel: ObservableObject {
         guard let writer = stdinWriter else { return }
         Task {
             try? await writer.changeSize(
-                width: max(10, cols),
-                height: max(5, rows),
+                cols: max(10, cols),
+                rows: max(5, rows),
                 pixelWidth: 0,
                 pixelHeight: 0
             )
