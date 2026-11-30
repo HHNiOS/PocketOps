@@ -19,6 +19,7 @@ jobs:
 
       - name: Build Archive (Unsigned)
         run: |
+          set -o pipefail
           xcodebuild -project PocketOps.xcodeproj \
             -scheme PocketOps \
             -configuration Release \
@@ -27,7 +28,11 @@ jobs:
             -skipPackagePluginValidation \
             -skipMacroValidation \
             CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
-            archive
+            archive 2>&1 | tee build.log || {
+              echo "=== COMPILER ERRORS ==="
+              grep -n -A 2 "error:" build.log || true
+              exit 1
+            }
 
       - name: Package IPA
         run: |
