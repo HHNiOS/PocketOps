@@ -4,6 +4,12 @@
 
 Native iOS (SwiftUI) app for **SSH**, **VNC (direct or over SSH Tunnel)**, **SFTP File Management**, and **Real-Time Server Monitoring** — designed for personal servers, home labs, and VPS without installing any server-side agent.
 
+## Screenshots
+
+| Status | SSH (Ubuntu Theme) | VNC (SSH Tunnel) | Files (SFTP) | Hosts |
+|---|---|---|---|---|
+| ![Status](docs/screenshots/status.jpg) | ![SSH](docs/screenshots/ssh.png) | ![VNC](docs/screenshots/vnc.png) | ![Files](docs/screenshots/files.jpg) | ![Hosts](docs/screenshots/hosts.png) |
+
 ## Features
 
 - **Server Status & Multi-Monitor (`Status`)**
