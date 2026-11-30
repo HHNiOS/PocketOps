@@ -52,7 +52,9 @@ struct FilesView: View {
 
                 VStack(spacing: 0) {
                     if let profile {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 8) {
+                            HostPickerPill()
+
                             Button {
                                 goUp()
                             } label: {

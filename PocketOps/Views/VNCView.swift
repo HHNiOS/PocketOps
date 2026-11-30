@@ -16,20 +16,13 @@ struct VNCView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !isFullscreen {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    HostPickerPill()
                     StatusPill(
                         text: rfb.statusText,
                         color: rfb.isConnected ? AppTheme.emerald : (rfb.errorMessage != nil ? AppTheme.red : AppTheme.amber),
                         pulsing: rfb.isConnected
                     )
-                    if profile?.vncOverSsh == true {
-                        Text("SSH Tunnel")
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color(.tertiarySystemFill), in: Capsule())
-                            .foregroundStyle(.secondary)
-                    }
                     Spacer()
 
                     if rfb.isConnected {

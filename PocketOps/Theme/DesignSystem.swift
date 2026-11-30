@@ -108,3 +108,43 @@ struct MetricRingGauge: View {
         }
     }
 }
+
+struct HostPickerPill: View {
+    @EnvironmentObject var store: HostStore
+    @EnvironmentObject var ui: UISettings
+
+    var body: some View {
+        Menu {
+            if store.hosts.isEmpty {
+                Text(ui.t("Chưa có máy chủ", "No servers"))
+            } else {
+                ForEach(store.hosts) { host in
+                    Button {
+                        store.activeHostID = host.id
+                    } label: {
+                        HStack {
+                            Text(host.name)
+                            if store.activeHostID == host.id {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "server.rack")
+                    .font(.caption2)
+                Text(store.activeHost?.name ?? ui.t("Chọn máy", "Select"))
+                    .font(.caption.bold())
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color(.tertiarySystemFill), in: Capsule())
+            .foregroundStyle(.primary)
+        }
+    }
+}

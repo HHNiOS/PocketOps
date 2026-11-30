@@ -8,7 +8,7 @@ import NIOSSH
 final class SSHTunnel: @unchecked Sendable {
     private var managedConn: ManagedSSHConnection?
     private var serverChannel: Channel?
-    private let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+    private let group = MultiThreadedEventLoopGroup.singleton
     private(set) var localPort: Int = 0
 
     func start(profile: ServerProfile, targetHost: String = "127.0.0.1", targetPort: Int) async throws -> Int {
@@ -61,7 +61,6 @@ final class SSHTunnel: @unchecked Sendable {
         Task {
             try? await sc?.close()
             await conn?.close()
-            try? await group.shutdownGracefully()
         }
     }
 }

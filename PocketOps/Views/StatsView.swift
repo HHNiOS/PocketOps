@@ -40,12 +40,13 @@ struct StatsView: View {
                     .background(ui.backgroundColor.ignoresSafeArea())
                 } else {
                     List {
-                        ForEach(store.hosts) { host in
+                        ForEach(Array(store.hosts.enumerated()), id: \.element.id) { idx, host in
                             NavigationLink {
                                 ServerDetailView(profile: host)
                             } label: {
                                 ServerSummaryRow(
                                     profile: host,
+                                    staggerIndex: idx,
                                     onOpenSSH: {
                                         store.activeHostID = host.id
                                         selectedTab = 1
@@ -83,6 +84,7 @@ struct StatsView: View {
 
 private struct ServerSummaryRow: View {
     let profile: ServerProfile
+    let staggerIndex: Int
     let onOpenSSH: () -> Void
     let onOpenVNC: () -> Void
     @EnvironmentObject var ui: UISettings
@@ -168,6 +170,10 @@ private struct ServerSummaryRow: View {
     }
 
     private func poll() async {
+        if staggerIndex > 0 {
+            try? await Task.sleep(for: .milliseconds(staggerIndex * 200))
+        }
+        guard !Task.isCancelled else { return }
         var prevCpu: CpuSample?
         var prevNet: NetSample?
         var prevDisk: DiskIOSample?

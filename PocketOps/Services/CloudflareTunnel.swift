@@ -4,7 +4,7 @@ import NIO
 // Bridges a local TCP port on 127.0.0.1 to a Cloudflare Tunnel WebSocket endpoint (wss://<host>)
 // with optional Cloudflare Access Service Token headers.
 final class CloudflareTunnel: @unchecked Sendable {
-    private let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+    private let group = MultiThreadedEventLoopGroup.singleton
     private var serverChannel: Channel?
     private let lock = NSLock()
     private var tasks: [URLSessionWebSocketTask] = []
@@ -83,7 +83,6 @@ final class CloudflareTunnel: @unchecked Sendable {
         serverChannel = nil
         Task {
             try? await sc?.close()
-            try? await group.shutdownGracefully()
         }
     }
 }

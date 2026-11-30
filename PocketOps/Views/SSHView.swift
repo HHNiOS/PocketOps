@@ -23,8 +23,10 @@ struct SSHView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Multi-Tab Bar + Reconnect
+            // Multi-Tab Bar + Host Picker + Reconnect
             HStack(spacing: 8) {
+                HostPickerPill()
+
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(tabs) { tab in
