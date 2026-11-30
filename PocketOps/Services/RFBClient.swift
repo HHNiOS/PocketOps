@@ -89,6 +89,21 @@ final class RFBClient: ObservableObject {
         send(pkt)
     }
 
+    func sendText(_ text: String) {
+        for scalar in text.unicodeScalars {
+            let sym: UInt32
+            switch scalar.value {
+            case 10, 13: sym = 0xff0d // Return
+            case 9:      sym = 0xff09 // Tab
+            case 27:     sym = 0xff1b // Escape
+            case 127:    sym = 0xff08 // Backspace
+            default:     sym = scalar.value
+            }
+            sendKeyEvent(keysym: sym, down: true)
+            sendKeyEvent(keysym: sym, down: false)
+        }
+    }
+
     func sendCtrlAltDel() {
         let ctrl: UInt32 = 0xffe3
         let alt: UInt32 = 0xffe9
@@ -252,6 +267,11 @@ final class RFBClient: ObservableObject {
                     guard buffer.count >= 8 else { return }
                     let len = Int(readUInt32(at: 4))
                     guard buffer.count >= 8 + len else { return }
+                    let start = buffer.startIndex + 8
+                    let textData = buffer[start..<(start + len)]
+                    if let str = String(data: textData, encoding: .utf8) ?? String(data: textData, encoding: .isoLatin1) {
+                        UIPasteboard.general.string = str
+                    }
                     consume(8 + len)
                 } else {
                     consume(1)
