@@ -11,6 +11,7 @@ struct SSHTabItem: Identifiable {
 
 struct SSHView: View {
     let profile: ServerProfile?
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject var store: HostStore
     @EnvironmentObject var ui: UISettings
     @State private var tabs: [SSHTabItem] = [SSHTabItem(title: "#1", session: SSHSessionModel())]
@@ -151,6 +152,12 @@ struct SSHView: View {
         }
         .onChange(of: store.pendingSshCommand) {
             flushPendingCommand()
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active {
+                dismissKeyboard()
+                activeTab?.session.terminalView?.setNeedsLayout()
+            }
         }
         .onAppear {
             if activeTabID == nil { activeTabID = tabs.first?.id }
@@ -330,6 +337,7 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
         tv.terminalDelegate = context.coordinator
         tv.contentInsetAdjustmentBehavior = .never
         tv.clipsToBounds = true
+        tv.inputAccessoryView = nil
         applyStyle(to: tv)
         session.terminalView = tv
         return tv
