@@ -2,13 +2,14 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var store: HostStore
+    @EnvironmentObject var ui: UISettings
     @State private var selectedTab: Int = 4
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            StatsView(profile: store.activeHost)
+            StatsView(profile: store.activeHost, selectedTab: $selectedTab)
                 .tabItem {
-                    Label("Stats", systemImage: "waveform.path.ecg")
+                    Label("Status", systemImage: "waveform.path.ecg")
                 }
                 .tag(0)
 
@@ -36,6 +37,6 @@ struct ContentView: View {
                 }
                 .tag(4)
         }
-        .tint(.cyan)
+        .tint(ui.accent)
     }
 }

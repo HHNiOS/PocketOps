@@ -2,121 +2,96 @@ import SwiftUI
 
 struct HostsView: View {
     @EnvironmentObject var store: HostStore
+    @EnvironmentObject var ui: UISettings
     @Binding var selectedTab: Int
     @State private var showingAdd = false
     @State private var editingHost: ServerProfile?
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                AppTheme.bg.ignoresSafeArea()
+            List {
+                if store.hosts.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: "server.rack")
+                            .font(.largeTitle)
+                            .foregroundStyle(.secondary)
+                        Text("Chưa có server nào. Nhấn + để thêm.")
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 36)
+                    .listRowBackground(Color.clear)
+                }
 
-                List {
-                    if store.hosts.isEmpty {
-                        VStack(spacing: 12) {
-                            Image(systemName: "server.rack")
-                                .font(.system(size: 42))
-                                .foregroundStyle(AppTheme.cyan.opacity(0.75))
-                            Text("Chưa có server nào")
-                                .font(.headline)
-                            Text("Nhấn nút + ở góc trên để thêm server cá nhân hoặc VPS.")
+                ForEach(store.hosts) { host in
+                    let isActive = store.activeHostID == host.id
+                    HStack(spacing: 12) {
+                        Button {
+                            store.activeHostID = host.id
+                            selectedTab = 0
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "server.rack")
+                                    .font(.title3)
+                                    .foregroundStyle(isActive ? ui.accent : .secondary)
+                                    .frame(width: 34)
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 6) {
+                                        Text(host.name)
+                                            .font(.headline)
+                                            .foregroundStyle(.primary)
+                                        if isActive {
+                                            Text("Active")
+                                                .font(.caption2.bold())
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(ui.accent.opacity(0.2), in: Capsule())
+                                                .foregroundStyle(ui.accent)
+                                        }
+                                    }
+                                    Text("\(host.username)@\(host.host):\(host.sshPort) · VNC :\(host.vncPort)")
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            editingHost = host
+                        } label: {
+                            Image(systemName: "pencil")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
+                                .padding(8)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 48)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                        .buttonStyle(.plain)
                     }
-
-                    ForEach(store.hosts) { host in
-                        let isActive = store.activeHostID == host.id
-                        HStack(spacing: 12) {
-                            Button {
-                                store.activeHostID = host.id
-                                selectedTab = 0
-                            } label: {
-                                HStack(spacing: 12) {
-                                    ZStack {
-                                        Circle()
-                                            .fill(isActive ? AppTheme.cyan.opacity(0.2) : AppTheme.surface)
-                                            .frame(width: 44, height: 44)
-                                        Image(systemName: "server.rack")
-                                            .foregroundStyle(isActive ? AppTheme.cyan : .secondary)
-                                    }
-
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        HStack(spacing: 6) {
-                                            Text(host.name)
-                                                .font(.headline)
-                                                .foregroundStyle(.primary)
-                                            if isActive {
-                                                StatusPill(text: "Đang chọn", color: AppTheme.cyan)
-                                            }
-                                        }
-                                        Text("\(host.username)@\(host.host):\(host.sshPort)")
-                                            .font(.caption.monospaced())
-                                            .foregroundStyle(.secondary)
-                                        HStack(spacing: 6) {
-                                            Text("VNC :\(host.vncPort)")
-                                            if host.vncOverSsh {
-                                                Text("· SSH Tunnel")
-                                                    .foregroundStyle(AppTheme.emerald)
-                                            }
-                                        }
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-
-                            Button {
-                                editingHost = host
-                            } label: {
-                                Image(systemName: "slider.horizontal.3")
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 36, height: 36)
-                                    .background(AppTheme.surface, in: Circle())
-                            }
-                            .buttonStyle(.plain)
+                    .listRowBackground(ui.cardColor)
+                    .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                        Button {
+                            editingHost = host
+                        } label: {
+                            Label("Sửa", systemImage: "pencil")
                         }
-                        .padding(14)
-                        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(isActive ? AppTheme.cyan.opacity(0.45) : AppTheme.border, lineWidth: 1)
-                        )
-                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                            Button {
-                                editingHost = host
-                            } label: {
-                                Label("Sửa", systemImage: "pencil")
-                            }
-                            .tint(.blue)
-                        }
+                        .tint(.blue)
                     }
-                    .onDelete(perform: store.delete)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .onDelete(perform: store.delete)
             }
-            .navigationTitle("Servers")
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(ui.backgroundColor.ignoresSafeArea())
+            .navigationTitle("Hosts")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingAdd = true
                     } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(AppTheme.cyan)
+                        Image(systemName: "plus")
                     }
                 }
             }
