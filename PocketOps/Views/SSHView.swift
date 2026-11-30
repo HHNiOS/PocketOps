@@ -103,10 +103,10 @@ struct SSHView: View {
 private struct KeyButton: View {
     let title: String
     var active: Bool = false
-    let accent: Color
+    let accent: SwiftUI.Color
     let action: () -> Void
 
-    init(_ title: String, active: Bool = false, accent: Color, action: @escaping () -> Void) {
+    init(_ title: String, active: Bool = false, accent: SwiftUI.Color, action: @escaping () -> Void) {
         self.title = title
         self.active = active
         self.accent = accent
