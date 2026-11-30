@@ -39,6 +39,34 @@ struct SettingsView: View {
                         Text("SF Mono").tag("SFMono-Regular")
                     }
                     Stepper("Cỡ chữ: \(Int(ui.terminalFontSize)) pt", value: $ui.terminalFontSize, in: 10...22, step: 1)
+
+                    // Live Terminal Demo Preview
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Circle().fill(Color.red.opacity(0.85)).frame(width: 8, height: 8)
+                            Circle().fill(Color.yellow.opacity(0.85)).frame(width: 8, height: 8)
+                            Circle().fill(Color.green.opacity(0.85)).frame(width: 8, height: 8)
+                            Spacer()
+                            Text("\(ui.terminalFontName) · \(Int(ui.terminalFontSize))pt")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.bottom, 4)
+
+                        Text("""
+weans@server:~$ uptime -p
+up 12 days, 4 hours
+weans@server:~$ free -h
+Mem:  7.8Gi total, 1.8Gi used
+weans@server:~$ █
+""")
+                        .font(previewFont)
+                        .foregroundStyle(Color(ui.terminalTheme.fgUIColor))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(12)
+                    .background(Color(ui.terminalTheme.bgUIColor), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.12), lineWidth: 1))
                 }
 
                 Section("Tùy chỉnh các Monitor hiển thị") {
@@ -56,5 +84,13 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private var previewFont: Font {
+        let size = CGFloat(ui.terminalFontSize)
+        if ui.terminalFontName == "SFMono-Regular" {
+            return .system(size: size, design: .monospaced)
+        }
+        return .custom(ui.terminalFontName, size: size)
     }
 }

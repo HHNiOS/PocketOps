@@ -22,6 +22,7 @@ enum AccentChoice: String, CaseIterable, Identifiable {
 
 enum TerminalTheme: String, CaseIterable, Identifiable {
     case pureBlack = "Đen thuần (Pure Black)"
+    case ubuntu = "Ubuntu"
     case matrix = "Matrix Green"
     case amber = "Amber CRT"
     case dracula = "Dracula Dark"
@@ -32,6 +33,7 @@ enum TerminalTheme: String, CaseIterable, Identifiable {
     var bgUIColor: UIColor {
         switch self {
         case .pureBlack, .matrix, .amber: return .black
+        case .ubuntu: return UIColor(red: 0.188, green: 0.039, blue: 0.141, alpha: 1) // #300A24
         case .dracula: return UIColor(red: 0.11, green: 0.11, blue: 0.15, alpha: 1)
         case .solarized: return UIColor(red: 0.0, green: 0.169, blue: 0.212, alpha: 1)
         }
@@ -39,7 +41,7 @@ enum TerminalTheme: String, CaseIterable, Identifiable {
 
     var fgUIColor: UIColor {
         switch self {
-        case .pureBlack: return UIColor(white: 0.95, alpha: 1)
+        case .pureBlack, .ubuntu: return UIColor(white: 0.96, alpha: 1)
         case .matrix: return UIColor(red: 0.15, green: 0.95, blue: 0.45, alpha: 1)
         case .amber: return UIColor(red: 1.0, green: 0.72, blue: 0.15, alpha: 1)
         case .dracula: return UIColor(red: 0.97, green: 0.97, blue: 0.95, alpha: 1)
