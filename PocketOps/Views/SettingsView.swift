@@ -83,6 +83,15 @@ weans@server:~$ █
                     Toggle("Disk Usage & R/W Speed", isOn: $ui.showDiskIO)
                     Toggle("Top Processes (CPU / MEM)", isOn: $ui.showProcesses)
                 }
+
+                Section(ui.t("Liên hệ & Tác giả", "Contact & Links")) {
+                    Link(destination: URL(string: "https://hhnios.github.io")!) {
+                        Label("Website", systemImage: "globe")
+                    }
+                    Link(destination: URL(string: "https://github.com/HHNiOS/PocketOps")!) {
+                        Label("GitHub · HHNiOS/PocketOps", systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
+                }
             }
             .navigationTitle(ui.t("Tùy chỉnh UI", "Settings"))
             .toolbar {

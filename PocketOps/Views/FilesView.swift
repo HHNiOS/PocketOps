@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import Citadel
 import NIO
 
@@ -12,15 +13,25 @@ struct RemoteFileItem: Identifiable {
 
 struct FilesView: View {
     let profile: ServerProfile?
+    @Binding var selectedTab: Int
+    @EnvironmentObject var store: HostStore
     @EnvironmentObject var ui: UISettings
 
     @State private var currentPath = "/"
     @State private var items: [RemoteFileItem] = []
     @State private var isLoading = false
     @State private var errorMsg: String?
+    @State private var statusBanner: String?
+
     @State private var editingFile: RemoteFileItem?
     @State private var fileText = ""
     @State private var isSaving = false
+
+    @State private var showingImporter = false
+    @State private var showingNewFolderAlert = false
+    @State private var newFolderName = ""
+    @State private var showingNewFileAlert = false
+    @State private var newFileName = ""
 
     var body: some View {
         NavigationStack {
@@ -47,6 +58,32 @@ struct FilesView: View {
 
                             Spacer()
 
+                            Menu {
+                                Button {
+                                    showingImporter = true
+                                } label: {
+                                    Label(ui.t("Tải file lên (Upload)", "Upload File"), systemImage: "square.and.arrow.up")
+                                }
+                                Button {
+                                    newFileName = ""
+                                    showingNewFileAlert = true
+                                } label: {
+                                    Label(ui.t("Tạo file mới", "New File"), systemImage: "doc.badge.plus")
+                                }
+                                Button {
+                                    newFolderName = ""
+                                    showingNewFolderAlert = true
+                                } label: {
+                                    Label(ui.t("Tạo thư mục mới", "New Folder"), systemImage: "folder.badge.plus")
+                                }
+                            } label: {
+                                Image(systemName: "plus")
+                                    .font(.caption.bold())
+                                    .frame(width: 30, height: 30)
+                                    .background(ui.accent.opacity(0.18), in: Circle())
+                                    .foregroundStyle(ui.accent)
+                            }
+
                             Button {
                                 Task { await loadDirectory(profile: profile) }
                             } label: {
@@ -60,6 +97,15 @@ struct FilesView: View {
                         .padding(.vertical, 10)
                         .background(ui.cardColor)
                         .overlay(Rectangle().frame(height: 1).foregroundStyle(Color.white.opacity(0.08)), alignment: .bottom)
+
+                        if let statusBanner {
+                            Text(statusBanner)
+                                .font(.caption)
+                                .foregroundStyle(.green)
+                                .padding(8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color.green.opacity(0.12))
+                        }
 
                         if let errorMsg {
                             Text(errorMsg)
@@ -110,11 +156,31 @@ struct FilesView: View {
                                     }
                                 }
                                 .listRowBackground(ui.backgroundColor)
+                                .contextMenu {
+                                    if item.isDirectory {
+                                        Button {
+                                            cdIntoFolder(item.path)
+                                        } label: {
+                                            Label(ui.t("cd vào thư mục này", "cd into this folder"), systemImage: "terminal")
+                                        }
+                                    } else {
+                                        Button {
+                                            Task { await openFile(profile: profile, item: item) }
+                                        } label: {
+                                            Label(ui.t("Sửa file", "Edit File"), systemImage: "pencil")
+                                        }
+                                    }
+                                    Button(role: .destructive) {
+                                        Task { await deleteItem(profile: profile, item: item) }
+                                    } label: {
+                                        Label(ui.t("Xóa", "Delete"), systemImage: "trash")
+                                    }
+                                }
                                 .swipeActions(edge: .trailing) {
                                     Button(role: .destructive) {
                                         Task { await deleteItem(profile: profile, item: item) }
                                     } label: {
-                                        Label("Xóa", systemImage: "trash")
+                                        Label(ui.t("Xóa", "Delete"), systemImage: "trash")
                                     }
                                 }
                             }
@@ -135,6 +201,35 @@ struct FilesView: View {
                     await loadDirectory(profile: profile)
                 }
             }
+            .fileImporter(
+                isPresented: $showingImporter,
+                allowedContentTypes: [.item],
+                allowsMultipleSelection: false
+            ) { result in
+                guard let profile, case .success(let urls) = result, let url = urls.first else { return }
+                Task { await uploadFile(profile: profile, localURL: url) }
+            }
+            .alert(ui.t("Tạo thư mục mới", "New Folder"), isPresented: $showingNewFolderAlert) {
+                TextField(ui.t("Tên thư mục", "Folder name"), text: $newFolderName)
+                Button(ui.t("Hủy", "Cancel"), role: .cancel) {}
+                Button(ui.t("Tạo", "Create")) {
+                    if let profile, !newFolderName.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Task { await createFolder(profile: profile, name: newFolderName.trimmingCharacters(in: .whitespaces)) }
+                    }
+                }
+            }
+            .alert(ui.t("Tạo file mới", "New File"), isPresented: $showingNewFileAlert) {
+                TextField(ui.t("Tên file (vd: note.txt)", "File name (e.g. note.txt)"), text: $newFileName)
+                Button(ui.t("Hủy", "Cancel"), role: .cancel) {}
+                Button(ui.t("Tạo & Sửa", "Create & Edit")) {
+                    let clean = newFileName.trimmingCharacters(in: .whitespaces)
+                    if !clean.isEmpty {
+                        let full = currentPath == "/" ? "/\(clean)" : "\(currentPath)/\(clean)"
+                        fileText = ""
+                        editingFile = RemoteFileItem(name: clean, path: full, isDirectory: false, size: 0)
+                    }
+                }
+            }
             .sheet(item: $editingFile) { file in
                 NavigationStack {
                     TextEditor(text: $fileText)
@@ -144,10 +239,10 @@ struct FilesView: View {
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("Đóng") { editingFile = nil }
+                                Button(ui.t("Đóng", "Close")) { editingFile = nil }
                             }
                             ToolbarItem(placement: .confirmationAction) {
-                                Button(isSaving ? "Đang lưu..." : "Lưu") {
+                                Button(isSaving ? ui.t("Đang lưu...", "Saving...") : ui.t("Lưu", "Save")) {
                                     if let profile {
                                         Task { await saveFile(profile: profile, item: file) }
                                     }
@@ -158,6 +253,12 @@ struct FilesView: View {
                 }
             }
         }
+    }
+
+    private func cdIntoFolder(_ path: String) {
+        let escaped = path.replacingOccurrences(of: "'", with: "'\\''")
+        store.pendingSshCommand = "cd '\(escaped)'\n"
+        selectedTab = 1
     }
 
     private func goUp() {
@@ -198,6 +299,47 @@ struct FilesView: View {
         }
     }
 
+    private func uploadFile(profile: ServerProfile, localURL: URL) async {
+        let accessed = localURL.startAccessingSecurityScopedResource()
+        defer { if accessed { localURL.stopAccessingSecurityScopedResource() } }
+        errorMsg = nil
+        statusBanner = ui.t("Đang tải file lên...", "Uploading...")
+        do {
+            let data = try Data(contentsOf: localURL)
+            let remotePath = currentPath == "/" ? "/\(localURL.lastPathComponent)" : "\(currentPath)/\(localURL.lastPathComponent)"
+            let client = try await SSHConnector.connect(profile: profile)
+            defer { Task { try? await client.close() } }
+            try await client.withSFTP { sftp in
+                try await sftp.withFile(filePath: remotePath, flags: [.write, .create, .truncate]) { file in
+                    try await file.write(ByteBuffer(bytes: data))
+                }
+            }
+            await MainActor.run {
+                self.statusBanner = ui.t("Đã tải lên: \(localURL.lastPathComponent)", "Uploaded: \(localURL.lastPathComponent)")
+            }
+            await loadDirectory(profile: profile)
+        } catch {
+            await MainActor.run {
+                self.statusBanner = nil
+                self.errorMsg = error.localizedDescription
+            }
+        }
+    }
+
+    private func createFolder(profile: ServerProfile, name: String) async {
+        let remotePath = currentPath == "/" ? "/\(name)" : "\(currentPath)/\(name)"
+        do {
+            let client = try await SSHConnector.connect(profile: profile)
+            defer { Task { try? await client.close() } }
+            try await client.withSFTP { sftp in
+                try await sftp.createDirectory(atPath: remotePath)
+            }
+            await loadDirectory(profile: profile)
+        } catch {
+            await MainActor.run { self.errorMsg = error.localizedDescription }
+        }
+    }
+
     private func openFile(profile: ServerProfile, item: RemoteFileItem) async {
         errorMsg = nil
         do {
@@ -231,6 +373,7 @@ struct FilesView: View {
                 self.isSaving = false
                 self.editingFile = nil
             }
+            await loadDirectory(profile: profile)
         } catch {
             await MainActor.run {
                 self.isSaving = false

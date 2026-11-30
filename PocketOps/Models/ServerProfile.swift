@@ -19,6 +19,7 @@ final class HostStore: ObservableObject {
         didSet { save() }
     }
     @Published var activeHostID: UUID?
+    @Published var pendingSshCommand: String?
 
     private let storageKey = "pocketops_ios_hosts_v1"
 

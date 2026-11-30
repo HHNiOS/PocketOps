@@ -25,7 +25,7 @@ struct ContentView: View {
                 }
                 .tag(2)
 
-            FilesView(profile: store.activeHost)
+            FilesView(profile: store.activeHost, selectedTab: $selectedTab)
                 .tabItem {
                     Label("Files", systemImage: "folder.fill")
                 }

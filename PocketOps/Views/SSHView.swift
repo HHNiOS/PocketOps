@@ -5,6 +5,7 @@ import NIO
 
 struct SSHView: View {
     let profile: ServerProfile?
+    @EnvironmentObject var store: HostStore
     @EnvironmentObject var ui: UISettings
     @StateObject private var session = SSHSessionModel()
 
@@ -87,11 +88,21 @@ struct SSHView: View {
         .onChange(of: profile?.id) {
             if let profile { session.connect(profile: profile) }
         }
+        .onChange(of: store.pendingSshCommand) {
+            flushPendingCommand()
+        }
         .onAppear {
             if let profile, !session.hasConnectedOnce {
                 session.connect(profile: profile)
             }
+            flushPendingCommand()
         }
+    }
+
+    private func flushPendingCommand() {
+        guard let cmd = store.pendingSshCommand, !cmd.isEmpty else { return }
+        session.sendOrQueue(cmd)
+        store.pendingSshCommand = nil
     }
 
     private func dismissKeyboard() {
@@ -132,6 +143,15 @@ final class SSHSessionModel: ObservableObject {
     weak var terminalView: TerminalView?
     private var task: Task<Void, Never>?
     private var stdinWriter: TTYStdinWriter?
+    private var queuedCommand: String?
+
+    func sendOrQueue(_ cmd: String) {
+        if stdinWriter != nil {
+            send(cmd)
+        } else {
+            queuedCommand = cmd
+        }
+    }
 
     func connect(profile: ServerProfile) {
         hasConnectedOnce = true
@@ -149,7 +169,13 @@ final class SSHSessionModel: ObservableObject {
                 try await client.withPTY(
                     .init(wantReply: true, term: "xterm-256color", terminalCharacterWidth: cols, terminalRowHeight: rows, terminalPixelWidth: 0, terminalPixelHeight: 0, terminalModes: .init([:]))
                 ) { inbound, outbound in
-                    await MainActor.run { self.stdinWriter = outbound }
+                    await MainActor.run {
+                        self.stdinWriter = outbound
+                        if let q = self.queuedCommand {
+                            self.queuedCommand = nil
+                            self.send(q)
+                        }
+                    }
                     for try await chunk in inbound {
                         switch chunk {
                         case .stdout(let buf), .stderr(let buf):
