@@ -9,6 +9,7 @@ struct SettingsView: View {
             Form {
                 Section("Giao diện (Native iOS)") {
                     Toggle("Nền đen thuần (Pure Black)", isOn: $ui.pureBlackBg)
+                    Toggle("Thu gọn Status khi có ≥ 2 server", isOn: $ui.autoCompactStatus)
                     Picker("Màu nhấn", selection: $ui.accentRaw) {
                         ForEach(AccentChoice.allCases) { choice in
                             Text(choice.rawValue).tag(choice.rawValue)

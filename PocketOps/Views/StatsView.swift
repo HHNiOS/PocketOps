@@ -10,7 +10,7 @@ struct StatsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Group {
                 if store.hosts.isEmpty {
                     VStack(spacing: 12) {
                         Image(systemName: "server.rack")
@@ -19,34 +19,52 @@ struct StatsView: View {
                         Text("Chưa có server nào. Thêm ở tab Hosts.")
                             .foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 40)
-                    .listRowBackground(Color.clear)
-                }
-
-                ForEach(store.hosts) { host in
-                    NavigationLink {
-                        ServerDetailView(profile: host)
-                    } label: {
-                        ServerSummaryRow(
-                            profile: host,
-                            onOpenSSH: {
-                                store.activeHostID = host.id
-                                selectedTab = 1
-                            },
-                            onOpenVNC: {
-                                store.activeHostID = host.id
-                                selectedTab = 2
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(ui.backgroundColor.ignoresSafeArea())
+                } else if store.hosts.count == 1 {
+                    ServerDetailView(profile: store.hosts[0], embedMode: true)
+                } else if !ui.autoCompactStatus {
+                    ScrollView {
+                        VStack(spacing: 20) {
+                            ForEach(store.hosts) { host in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text(host.name)
+                                        .font(.title3.bold())
+                                        .padding(.horizontal, 16)
+                                    ServerDetailView(profile: host, embedMode: true)
+                                }
                             }
-                        )
+                        }
+                        .padding(.vertical, 8)
                     }
-                    .listRowBackground(ui.cardColor)
+                    .background(ui.backgroundColor.ignoresSafeArea())
+                } else {
+                    List {
+                        ForEach(store.hosts) { host in
+                            NavigationLink {
+                                ServerDetailView(profile: host)
+                            } label: {
+                                ServerSummaryRow(
+                                    profile: host,
+                                    onOpenSSH: {
+                                        store.activeHostID = host.id
+                                        selectedTab = 1
+                                    },
+                                    onOpenVNC: {
+                                        store.activeHostID = host.id
+                                        selectedTab = 2
+                                    }
+                                )
+                            }
+                            .listRowBackground(ui.cardColor)
+                        }
+                    }
+                    .listStyle(.insetGrouped)
+                    .scrollContentBackground(.hidden)
+                    .background(ui.backgroundColor.ignoresSafeArea())
                 }
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(ui.backgroundColor.ignoresSafeArea())
-            .navigationTitle("Status")
+            .navigationTitle(store.hosts.count == 1 ? store.hosts[0].name : "Status")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -172,6 +190,7 @@ private struct ServerSummaryRow: View {
 
 struct ServerDetailView: View {
     let profile: ServerProfile
+    var embedMode: Bool = false
     @EnvironmentObject var ui: UISettings
 
     @State private var stats = ServerStats()
@@ -180,7 +199,27 @@ struct ServerDetailView: View {
     @State private var errorMsg: String?
 
     var body: some View {
-        ScrollView {
+        Group {
+            if embedMode {
+                ScrollView {
+                    detailContent
+                }
+                .background(ui.backgroundColor.ignoresSafeArea())
+            } else {
+                ScrollView {
+                    detailContent
+                }
+                .background(ui.backgroundColor.ignoresSafeArea())
+                .navigationTitle(profile.name)
+                .navigationBarTitleDisplayMode(.large)
+            }
+        }
+        .task(id: "\(profile.id)-\(ui.pollIntervalSec)") {
+            await pollDetail()
+        }
+    }
+
+    private var detailContent: some View {
             VStack(alignment: .leading, spacing: 14) {
                 if !stats.osName.isEmpty {
                     Text(stats.osName)
@@ -340,13 +379,6 @@ struct ServerDetailView: View {
                 }
             }
             .padding()
-        }
-        .background(ui.backgroundColor.ignoresSafeArea())
-        .navigationTitle(profile.name)
-        .navigationBarTitleDisplayMode(.large)
-        .task(id: "\(profile.id)-\(ui.pollIntervalSec)") {
-            await pollDetail()
-        }
     }
 
     private func pollDetail() async {

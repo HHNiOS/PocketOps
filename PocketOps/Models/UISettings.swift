@@ -53,6 +53,7 @@ final class UISettings: ObservableObject {
     @AppStorage("ui_pure_black") var pureBlackBg: Bool = true
     @AppStorage("ui_accent") var accentRaw: String = AccentChoice.coral.rawValue
     @AppStorage("ui_poll_sec") var pollIntervalSec: Double = 2.0
+    @AppStorage("status_auto_compact") var autoCompactStatus: Bool = true
 
     @AppStorage("mon_cpu_matrix") var showCpuMatrix: Bool = true
     @AppStorage("mon_memory_cache") var showMemoryCache: Bool = true
