@@ -25,51 +25,69 @@ struct HostsView: View {
 
                 ForEach(store.hosts) { host in
                     let isActive = store.activeHostID == host.id
-                    HStack(spacing: 12) {
-                        Button {
-                            store.activeHostID = host.id
-                            selectedTab = 0
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "server.rack")
-                                    .font(.title3)
-                                    .foregroundStyle(isActive ? ui.accent : .secondary)
-                                    .frame(width: 34)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) {
+                            Button {
+                                store.activeHostID = host.id
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
+                                        .font(.title3)
+                                        .foregroundStyle(isActive ? ui.accent : .secondary)
 
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 6) {
-                                        Text(host.name)
-                                            .font(.headline)
-                                            .foregroundStyle(.primary)
-                                        if isActive {
-                                            Text("Active")
-                                                .font(.caption2.bold())
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(ui.accent.opacity(0.2), in: Capsule())
-                                                .foregroundStyle(ui.accent)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 6) {
+                                            Text(host.name)
+                                                .font(.headline)
+                                                .foregroundStyle(.primary)
+                                            if isActive {
+                                                Text("Active")
+                                                    .font(.caption2.bold())
+                                                    .padding(.horizontal, 6)
+                                                    .padding(.vertical, 2)
+                                                    .background(ui.accent.opacity(0.2), in: Capsule())
+                                                    .foregroundStyle(ui.accent)
+                                            }
                                         }
+                                        Text("\(host.username)@\(host.host):\(host.sshPort) · VNC :\(host.vncPort)")
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(.secondary)
                                     }
-                                    Text("\(host.username)@\(host.host):\(host.sshPort) · VNC :\(host.vncPort)")
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle(.secondary)
+                                    Spacer()
                                 }
-                                Spacer()
+                                .contentShape(Rectangle())
                             }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                            .buttonStyle(.plain)
 
-                        Button {
-                            editingHost = host
-                        } label: {
-                            Image(systemName: "pencil")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .padding(8)
+                            Button {
+                                editingHost = host
+                            } label: {
+                                Image(systemName: "pencil")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .padding(8)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+
+                        if isActive {
+                            HStack(spacing: 8) {
+                                QuickJumpPill(title: ui.t("Trạng thái", "Status"), icon: "waveform.path.ecg", accent: ui.accent) {
+                                    selectedTab = 0
+                                }
+                                QuickJumpPill(title: "SSH", icon: "terminal", accent: ui.accent) {
+                                    selectedTab = 1
+                                }
+                                QuickJumpPill(title: "VNC", icon: "display", accent: ui.accent) {
+                                    selectedTab = 2
+                                }
+                                QuickJumpPill(title: ui.t("Tệp tin", "Files"), icon: "folder.fill", accent: ui.accent) {
+                                    selectedTab = 3
+                                }
+                            }
+                        }
                     }
+                    .padding(.vertical, 4)
                     .listRowBackground(ui.cardColor)
                     .swipeActions(edge: .leading, allowsFullSwipe: false) {
                         Button {
@@ -107,6 +125,28 @@ struct HostsView: View {
                 }
             }
         }
+    }
+}
+
+private struct QuickJumpPill: View {
+    let title: String
+    let icon: String
+    let accent: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                Text(title)
+            }
+            .font(.caption2.bold())
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(accent.opacity(0.15), in: Capsule())
+            .foregroundStyle(accent)
+        }
+        .buttonStyle(.plain)
     }
 }
 
