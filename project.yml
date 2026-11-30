@@ -2,7 +2,7 @@ name: PocketOps
 options:
   bundleIdPrefix: com.pocketops
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"
 packages:
   Citadel:
     url: https://github.com/orlandos-nl/Citadel.git
@@ -14,7 +14,7 @@ targets:
   PocketOps:
     type: application
     platform: iOS
-    deploymentTarget: "16.0"
+    deploymentTarget: "17.0"
     sources:
       - path: PocketOps
     dependencies:
