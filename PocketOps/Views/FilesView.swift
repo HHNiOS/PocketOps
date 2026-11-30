@@ -1,14 +1,21 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 import Citadel
 import NIO
 
-struct RemoteFileItem: Identifiable {
+struct RemoteFileItem: Identifiable, Equatable {
     var id: String { path }
     let name: String
     let path: String
     let isDirectory: Bool
     let size: UInt64
+}
+
+struct ImagePreviewItem: Identifiable {
+    let id = UUID()
+    let name: String
+    let image: UIImage
 }
 
 struct FilesView: View {
@@ -19,6 +26,8 @@ struct FilesView: View {
 
     @State private var currentPath = "/"
     @State private var items: [RemoteFileItem] = []
+    @State private var scrollMemory: [String: String] = [:]
+    @State private var pendingScrollTarget: String?
     @State private var isLoading = false
     @State private var errorMsg: String?
     @State private var statusBanner: String?
@@ -26,12 +35,15 @@ struct FilesView: View {
     @State private var editingFile: RemoteFileItem?
     @State private var fileText = ""
     @State private var isSaving = false
+    @State private var previewImage: ImagePreviewItem?
 
     @State private var showingImporter = false
     @State private var showingNewFolderAlert = false
     @State private var newFolderName = ""
     @State private var showingNewFileAlert = false
     @State private var newFileName = ""
+
+    private let imageExts: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "tiff"]
 
     var body: some View {
         NavigationStack {
@@ -116,22 +128,22 @@ struct FilesView: View {
                                 .background(Color.red.opacity(0.12))
                         }
 
-                        if isLoading {
-                            ProgressView(ui.t("Đang tải...", "Loading..."))
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        } else {
+                        ScrollViewReader { proxy in
                             List(items) { item in
                                 Button {
                                     if item.isDirectory {
+                                        scrollMemory[currentPath] = item.id
                                         currentPath = item.path
                                         Task { await loadDirectory(profile: profile) }
+                                    } else if isImageFile(item.name) {
+                                        Task { await openImage(profile: profile, item: item) }
                                     } else {
                                         Task { await openFile(profile: profile, item: item) }
                                     }
                                 } label: {
                                     HStack(spacing: 12) {
-                                        Image(systemName: item.isDirectory ? "folder.fill" : "doc.text.fill")
-                                            .foregroundStyle(item.isDirectory ? ui.accent : .secondary)
+                                        Image(systemName: iconName(for: item))
+                                            .foregroundStyle(item.isDirectory ? ui.accent : (isImageFile(item.name) ? .purple : .secondary))
                                             .frame(width: 32, height: 32)
                                             .background(
                                                 (item.isDirectory ? ui.accent : Color.white).opacity(0.10),
@@ -155,6 +167,7 @@ struct FilesView: View {
                                         }
                                     }
                                 }
+                                .id(item.id)
                                 .listRowBackground(ui.backgroundColor)
                                 .contextMenu {
                                     if item.isDirectory {
@@ -164,6 +177,13 @@ struct FilesView: View {
                                             Label(ui.t("cd vào thư mục này", "cd into this folder"), systemImage: "terminal")
                                         }
                                     } else {
+                                        if isImageFile(item.name) {
+                                            Button {
+                                                Task { await openImage(profile: profile, item: item) }
+                                            } label: {
+                                                Label(ui.t("Xem ảnh", "View Image"), systemImage: "photo")
+                                            }
+                                        }
                                         Button {
                                             Task { await openFile(profile: profile, item: item) }
                                         } label: {
@@ -186,6 +206,21 @@ struct FilesView: View {
                             }
                             .listStyle(.plain)
                             .scrollContentBackground(.hidden)
+                            .overlay {
+                                if isLoading {
+                                    ProgressView(ui.t("Đang tải...", "Loading..."))
+                                        .padding(16)
+                                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                                }
+                            }
+                            .onChange(of: items) {
+                                if let target = pendingScrollTarget {
+                                    pendingScrollTarget = nil
+                                    DispatchQueue.main.async {
+                                        proxy.scrollTo(target, anchor: .center)
+                                    }
+                                }
+                            }
                         }
                     } else {
                         Text(ui.t("Chọn hoặc thêm server ở tab Hosts.", "Select or add a server in Hosts."))
@@ -230,6 +265,9 @@ struct FilesView: View {
                     }
                 }
             }
+            .sheet(item: $previewImage) { item in
+                ImagePreviewSheet(item: item, ui: ui)
+            }
             .sheet(item: $editingFile) { file in
                 NavigationStack {
                     TextEditor(text: $fileText)
@@ -255,6 +293,17 @@ struct FilesView: View {
         }
     }
 
+    private func isImageFile(_ name: String) -> Bool {
+        let ext = (name as NSString).pathExtension.lowercased()
+        return imageExts.contains(ext)
+    }
+
+    private func iconName(for item: RemoteFileItem) -> String {
+        if item.isDirectory { return "folder.fill" }
+        if isImageFile(item.name) { return "photo.fill" }
+        return "doc.text.fill"
+    }
+
     private func cdIntoFolder(_ path: String) {
         let escaped = path.replacingOccurrences(of: "'", with: "'\\''")
         store.pendingSshCommand = "cd '\(escaped)'\n"
@@ -264,7 +313,9 @@ struct FilesView: View {
     private func goUp() {
         guard currentPath != "/", let profile else { return }
         let url = URL(fileURLWithPath: currentPath).deletingLastPathComponent()
-        currentPath = url.path.isEmpty ? "/" : url.path
+        let parent = url.path.isEmpty ? "/" : url.path
+        pendingScrollTarget = scrollMemory[parent] ?? currentPath
+        currentPath = parent
         Task { await loadDirectory(profile: profile) }
     }
 
@@ -295,6 +346,34 @@ struct FilesView: View {
             await MainActor.run {
                 self.errorMsg = error.localizedDescription
                 self.isLoading = false
+            }
+        }
+    }
+
+    private func openImage(profile: ServerProfile, item: RemoteFileItem) async {
+        isLoading = true
+        errorMsg = nil
+        do {
+            let client = try await SSHConnector.connect(profile: profile)
+            defer { Task { try? await client.close() } }
+            let buf = try await client.withSFTP { sftp in
+                try await sftp.withFile(filePath: item.path, flags: .read) { file in
+                    try await file.readAll()
+                }
+            }
+            let data = Data(buf.readableBytesView)
+            await MainActor.run {
+                self.isLoading = false
+                if let img = UIImage(data: data) {
+                    self.previewImage = ImagePreviewItem(name: item.name, image: img)
+                } else {
+                    self.errorMsg = ui.t("Không thể đọc định dạng ảnh này.", "Unable to decode image.")
+                }
+            }
+        } catch {
+            await MainActor.run {
+                self.isLoading = false
+                self.errorMsg = error.localizedDescription
             }
         }
     }
@@ -404,5 +483,38 @@ struct FilesView: View {
         let kb = Double(b) / 1024
         if kb < 1024 { return String(format: "%.1f KB", kb) }
         return String(format: "%.2f MB", kb / 1024)
+    }
+}
+
+private struct ImagePreviewSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let item: ImagePreviewItem
+    let ui: UISettings
+    @State private var scale: CGFloat = 1.0
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                Image(uiImage: item.image)
+                    .resizable()
+                    .scaledToFit()
+                    .scaleEffect(scale)
+                    .gesture(
+                        MagnificationGesture()
+                            .onChanged { val in scale = max(1.0, min(5.0, val)) }
+                    )
+                    .onTapGesture(count: 2) {
+                        withAnimation(.spring()) { scale = scale > 1.1 ? 1.0 : 2.5 }
+                    }
+            }
+            .navigationTitle(item.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ui.t("Đóng", "Close")) { dismiss() }
+                }
+            }
+        }
     }
 }

@@ -3,35 +3,79 @@ import SwiftTerm
 import Citadel
 import NIO
 
+struct SSHTabItem: Identifiable {
+    let id = UUID()
+    var title: String
+    let session: SSHSessionModel
+}
+
 struct SSHView: View {
     let profile: ServerProfile?
     @EnvironmentObject var store: HostStore
     @EnvironmentObject var ui: UISettings
-    @StateObject private var session = SSHSessionModel()
+    @State private var tabs: [SSHTabItem] = [SSHTabItem(title: "#1", session: SSHSessionModel())]
+    @State private var activeTabID: UUID?
+
+    private var activeTab: SSHTabItem? {
+        tabs.first { $0.id == activeTabID } ?? tabs.first
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                StatusPill(
-                    text: session.status,
-                    color: session.status == "Đã kết nối" ? .green : (session.status == "Lỗi" ? .red : .orange),
-                    pulsing: session.status == "Đã kết nối"
-                )
-                Text(profile.map { "\($0.username)@\($0.host)" } ?? "Chưa chọn server")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer()
-                Button {
-                    dismissKeyboard()
-                } label: {
-                    Image(systemName: "keyboard.chevron.compact.down")
-                        .font(.subheadline)
-                        .padding(6)
-                        .background(Color(.tertiarySystemFill), in: Circle())
+            // Multi-Tab Bar + Reconnect
+            HStack(spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(tabs) { tab in
+                            let isSelected = tab.id == activeTab?.id
+                            HStack(spacing: 6) {
+                                Button {
+                                    activeTabID = tab.id
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Circle()
+                                            .fill(tab.session.status == "Đã kết nối" ? Color.green : Color.orange)
+                                            .frame(width: 6, height: 6)
+                                        Text(tab.title)
+                                            .font(.caption.bold().monospaced())
+                                    }
+                                }
+                                .buttonStyle(.plain)
+
+                                if tabs.count > 1 {
+                                    Button {
+                                        closeTab(tab.id)
+                                    } label: {
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(isSelected ? ui.accent.opacity(0.22) : Color(.tertiarySystemFill), in: Capsule())
+                            .overlay(
+                                Capsule().stroke(isSelected ? ui.accent.opacity(0.6) : Color.clear, lineWidth: 1)
+                            )
+                        }
+
+                        Button {
+                            addTab()
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.caption.bold())
+                                .padding(7)
+                                .background(Color(.tertiarySystemFill), in: Circle())
+                        }
+                    }
                 }
+
                 Button {
-                    if let profile { session.connect(profile: profile) }
+                    if let profile, let tab = activeTab {
+                        tab.session.connect(profile: profile)
+                    }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.subheadline.bold())
@@ -41,14 +85,23 @@ struct SSHView: View {
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.vertical, 7)
             .background(ui.cardColor)
             .overlay(Rectangle().frame(height: 1).foregroundStyle(Color.white.opacity(0.08)), alignment: .bottom)
 
-            SwiftTermRepresentable(session: session, ui: ui)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(ui.terminalTheme.bgUIColor))
+            // Keep all terminal views alive in ZStack so switching tabs preserves state
+            ZStack {
+                ForEach(tabs) { tab in
+                    let isSelected = tab.id == activeTab?.id
+                    SwiftTermRepresentable(session: tab.session, ui: ui)
+                        .opacity(isSelected ? 1 : 0)
+                        .allowsHitTesting(isSelected)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(ui.terminalTheme.bgUIColor))
 
+            // Single Bottom Quick-Key Bar (only 1 Hide Keyboard button)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Button {
@@ -61,20 +114,22 @@ struct SSHView: View {
                             .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
                             .foregroundStyle(ui.accent)
                     }
-                    KeyButton("ESC", accent: ui.accent) { session.send("\u{1b}") }
-                    KeyButton("TAB", accent: ui.accent) { session.send("\t") }
-                    KeyButton("CTRL", active: session.ctrlSticky, accent: ui.accent) { session.ctrlSticky.toggle() }
-                    KeyButton("↑", accent: ui.accent) { session.send("\u{1b}[A") }
-                    KeyButton("↓", accent: ui.accent) { session.send("\u{1b}[B") }
-                    KeyButton("←", accent: ui.accent) { session.send("\u{1b}[D") }
-                    KeyButton("→", accent: ui.accent) { session.send("\u{1b}[C") }
-                    KeyButton("|", accent: ui.accent) { session.send("|") }
-                    KeyButton("/", accent: ui.accent) { session.send("/") }
-                    KeyButton("~", accent: ui.accent) { session.send("~") }
-                    KeyButton("Ctrl+C", accent: ui.accent) { session.send("\u{03}") }
+                    KeyButton("ESC", accent: ui.accent) { activeTab?.session.send("\u{1b}") }
+                    KeyButton("TAB", accent: ui.accent) { activeTab?.session.send("\t") }
+                    KeyButton("CTRL", active: activeTab?.session.ctrlSticky ?? false, accent: ui.accent) {
+                        activeTab?.session.ctrlSticky.toggle()
+                    }
+                    KeyButton("↑", accent: ui.accent) { activeTab?.session.send("\u{1b}[A") }
+                    KeyButton("↓", accent: ui.accent) { activeTab?.session.send("\u{1b}[B") }
+                    KeyButton("←", accent: ui.accent) { activeTab?.session.send("\u{1b}[D") }
+                    KeyButton("→", accent: ui.accent) { activeTab?.session.send("\u{1b}[C") }
+                    KeyButton("|", accent: ui.accent) { activeTab?.session.send("|") }
+                    KeyButton("/", accent: ui.accent) { activeTab?.session.send("/") }
+                    KeyButton("~", accent: ui.accent) { activeTab?.session.send("~") }
+                    KeyButton("Ctrl+C", accent: ui.accent) { activeTab?.session.send("\u{03}") }
                     KeyButton("Paste", accent: ui.accent) {
                         if let text = UIPasteboard.general.string {
-                            session.send(text)
+                            activeTab?.session.send(text)
                         }
                     }
                 }
@@ -86,27 +141,50 @@ struct SSHView: View {
         }
         .background(ui.backgroundColor)
         .onChange(of: profile?.id) {
-            if let profile { session.connect(profile: profile) }
+            if let profile, let tab = activeTab {
+                tab.session.connect(profile: profile)
+            }
         }
         .onChange(of: store.pendingSshCommand) {
             flushPendingCommand()
         }
         .onAppear {
-            if let profile, !session.hasConnectedOnce {
-                session.connect(profile: profile)
+            if activeTabID == nil { activeTabID = tabs.first?.id }
+            if let profile, let tab = activeTab, !tab.session.hasConnectedOnce {
+                tab.session.connect(profile: profile)
             }
             flushPendingCommand()
         }
     }
 
+    private func addTab() {
+        let nextNum = tabs.count + 1
+        let newTab = SSHTabItem(title: "#\(nextNum)", session: SSHSessionModel())
+        tabs.append(newTab)
+        activeTabID = newTab.id
+        if let profile {
+            newTab.session.connect(profile: profile)
+        }
+    }
+
+    private func closeTab(_ id: UUID) {
+        if let idx = tabs.firstIndex(where: { $0.id == id }) {
+            tabs[idx].session.disconnect()
+            tabs.remove(at: idx)
+            if activeTabID == id {
+                activeTabID = tabs.last?.id
+            }
+        }
+    }
+
     private func flushPendingCommand() {
-        guard let cmd = store.pendingSshCommand, !cmd.isEmpty else { return }
-        session.sendOrQueue(cmd)
+        guard let cmd = store.pendingSshCommand, !cmd.isEmpty, let tab = activeTab else { return }
+        tab.session.sendOrQueue(cmd)
         store.pendingSshCommand = nil
     }
 
     private func dismissKeyboard() {
-        session.terminalView?.resignFirstResponder()
+        activeTab?.session.terminalView?.resignFirstResponder()
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
@@ -151,6 +229,13 @@ final class SSHSessionModel: ObservableObject {
         } else {
             queuedCommand = cmd
         }
+    }
+
+    func disconnect() {
+        task?.cancel()
+        task = nil
+        stdinWriter = nil
+        status = "Đã ngắt"
     }
 
     func connect(profile: ServerProfile) {

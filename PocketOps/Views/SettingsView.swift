@@ -18,6 +18,7 @@ struct SettingsView: View {
                 Section(ui.t("Giao diện (Native iOS)", "Appearance (Native iOS)")) {
                     Toggle(ui.t("Nền đen thuần (Pure Black)", "Pure Black Background"), isOn: $ui.pureBlackBg)
                     Toggle(ui.t("Thu gọn Status khi có ≥ 2 server", "Auto-compact Status (≥ 2 servers)"), isOn: $ui.autoCompactStatus)
+                    Toggle(ui.t("Giữ kết nối khi chạy ngầm", "Keep Alive in Background"), isOn: $ui.keepAliveInBackground)
                     Picker(ui.t("Màu nhấn", "Accent Color"), selection: $ui.accentRaw) {
                         ForEach(AccentChoice.allCases) { choice in
                             Text(choice.rawValue).tag(choice.rawValue)

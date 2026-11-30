@@ -28,9 +28,11 @@ enum OrientationHelper {
 @main
 struct PocketOpsApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store = HostStore()
     @StateObject private var ui = UISettings()
     @State private var showSplash = true
+    @State private var bgTaskID: UIBackgroundTaskIdentifier = .invalid
 
     var body: some Scene {
         WindowGroup {
@@ -50,6 +52,21 @@ struct PocketOpsApp: App {
                 try? await Task.sleep(for: .milliseconds(1100))
                 withAnimation(.easeOut(duration: 0.35)) {
                     showSplash = false
+                }
+            }
+            .onChange(of: scenePhase) {
+                if scenePhase == .background && ui.keepAliveInBackground {
+                    if bgTaskID == .invalid {
+                        bgTaskID = UIApplication.shared.beginBackgroundTask(withName: "PocketOpsKeepAlive") {
+                            UIApplication.shared.endBackgroundTask(bgTaskID)
+                            bgTaskID = .invalid
+                        }
+                    }
+                } else if scenePhase == .active {
+                    if bgTaskID != .invalid {
+                        UIApplication.shared.endBackgroundTask(bgTaskID)
+                        bgTaskID = .invalid
+                    }
                 }
             }
         }
