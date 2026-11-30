@@ -26,6 +26,11 @@ struct SettingsView: View {
                     }
                 }
 
+                Section(ui.t("Chọn máy chủ (Hosts)", "Server Switching")) {
+                    Toggle(ui.t("Đổi máy chủ ngay trong từng tab (SSH/VNC/Tệp)", "Switch server inside each tab (SSH/VNC/Files)"), isOn: $ui.showTabHostPicker)
+                    Toggle(ui.t("Chọn Active tại chỗ trong tab Máy chủ", "Select Active in-place in Hosts tab"), isOn: $ui.selectHostInPlace)
+                }
+
                 Section(ui.t("Tần suất cập nhật", "Refresh Interval")) {
                     Picker(ui.t("Chu kỳ lấy thông số", "Poll Interval"), selection: $ui.pollIntervalSec) {
                         Text(ui.t("1 giây", "1s")).tag(1.0)

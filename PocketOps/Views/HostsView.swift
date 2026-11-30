@@ -29,6 +29,9 @@ struct HostsView: View {
                         HStack(spacing: 12) {
                             Button {
                                 store.activeHostID = host.id
+                                if !ui.selectHostInPlace {
+                                    selectedTab = 0
+                                }
                             } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
@@ -40,7 +43,7 @@ struct HostsView: View {
                                             Text(host.name)
                                                 .font(.headline)
                                                 .foregroundStyle(.primary)
-                                            if isActive {
+                                            if isActive && ui.selectHostInPlace {
                                                 Text("Active")
                                                     .font(.caption2.bold())
                                                     .padding(.horizontal, 6)
@@ -70,7 +73,7 @@ struct HostsView: View {
                             .buttonStyle(.plain)
                         }
 
-                        if isActive {
+                        if isActive && ui.selectHostInPlace {
                             HStack(spacing: 8) {
                                 QuickJumpPill(title: ui.t("Trạng thái", "Status"), icon: "waveform.path.ecg", accent: ui.accent) {
                                     selectedTab = 0

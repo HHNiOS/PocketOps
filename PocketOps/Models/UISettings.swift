@@ -64,6 +64,8 @@ final class UISettings: ObservableObject {
     @AppStorage("ui_poll_sec") var pollIntervalSec: Double = 2.0
     @AppStorage("status_auto_compact") var autoCompactStatus: Bool = true
     @AppStorage("bg_keep_alive") var keepAliveInBackground: Bool = false
+    @AppStorage("host_tab_picker") var showTabHostPicker: Bool = true
+    @AppStorage("host_select_in_place") var selectHostInPlace: Bool = true
     @AppStorage("app_lang") var languageRaw: String = AppLanguage.vi.rawValue
 
     var language: AppLanguage {
