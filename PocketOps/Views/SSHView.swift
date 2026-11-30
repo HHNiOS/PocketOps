@@ -176,7 +176,13 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
         func setTerminalTitle(source: TerminalView, title: String) {}
         func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
         func scrolled(source: TerminalView, position: Double) {}
-        func requestOpenLink(source: TerminalView, link: String, params: [String : String]) {}
+        func requestOpenLink(source: TerminalView, request: TerminalLinkRequest) {
+            if let url = URL(string: request.link),
+               let scheme = url.scheme?.lowercased(),
+               scheme == "http" || scheme == "https" {
+                UIApplication.shared.open(url)
+            }
+        }
         func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
         func clipboardCopy(source: TerminalView, content: Data) {
             if let str = String(data: content, encoding: .utf8) {

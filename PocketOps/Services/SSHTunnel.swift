@@ -32,13 +32,17 @@ final class SSHTunnel {
         let promise = localChannel.eventLoop.makePromise(of: Void.self)
         Task {
             do {
-                let remoteStream = try await sshClient.openDirectTCPIP(
-                    targetHost: targetHost,
-                    targetPort: targetPort,
-                    originatorAddress: SocketAddress(ipAddress: "127.0.0.1", port: 0)
-                )
+                let origin = try SocketAddress(ipAddress: "127.0.0.1", port: 0)
+                let remoteStream = try await sshClient.createDirectTCPIPChannel(
+                    using: SSHChannelType.DirectTCPIP(
+                        targetHost: targetHost,
+                        targetPort: targetPort,
+                        originatorAddress: origin
+                    )
+                ) { proxyChannel in
+                    proxyChannel.pipeline.addHandler(TunnelGlueHandler(peer: localChannel))
+                }
                 try await localChannel.pipeline.addHandler(TunnelGlueHandler(peer: remoteStream)).get()
-                try await remoteStream.pipeline.addHandler(TunnelGlueHandler(peer: localChannel)).get()
                 promise.succeed(())
             } catch {
                 localChannel.close(promise: nil)
