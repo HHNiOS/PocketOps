@@ -84,9 +84,27 @@ weans@server:~$ █
                     Toggle("Top Processes (CPU / MEM)", isOn: $ui.showProcesses)
                 }
 
-                Section(ui.t("Liên hệ & Tác giả", "Contact & Links")) {
-                    Link(destination: URL(string: "https://hhnios.github.io")!) {
-                        Label("Website", systemImage: "globe")
+                Section(ui.t("Liên hệ & Tác giả", "Contact & Author")) {
+                    HStack(spacing: 12) {
+                        Image("AuthorAvatar")
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 44, height: 44)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(ui.accent.opacity(0.6), lineWidth: 1.5))
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("HHNiOS")
+                                .font(.headline)
+                            Text("PocketOps · iOS")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+
+                    Link(destination: URL(string: "https://hhnios.io.vn")!) {
+                        Label("Website · hhnios.io.vn", systemImage: "globe")
                     }
                     Link(destination: URL(string: "https://github.com/HHNiOS/PocketOps")!) {
                         Label("GitHub · HHNiOS/PocketOps", systemImage: "chevron.left.forwardslash.chevron.right")
