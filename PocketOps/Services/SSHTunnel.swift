@@ -1,11 +1,11 @@
 import Foundation
-import Citadel
+@preconcurrency import Citadel
 import NIO
 import NIOSSH
 
 // Opens a local TCP listener on 127.0.0.1:<ephemeralPort> on iPhone and
 // forwards traffic over the SSH connection to targetHost:targetPort on the remote server.
-final class SSHTunnel {
+final class SSHTunnel: @unchecked Sendable {
     private var sshClient: SSHClient?
     private var serverChannel: Channel?
     private let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
@@ -65,7 +65,7 @@ final class SSHTunnel {
     }
 }
 
-private final class TunnelGlueHandler: ChannelInboundHandler {
+private final class TunnelGlueHandler: ChannelInboundHandler, @unchecked Sendable {
     typealias InboundIn = ByteBuffer
     typealias OutboundOut = ByteBuffer
 
@@ -76,7 +76,8 @@ private final class TunnelGlueHandler: ChannelInboundHandler {
     }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        peer?.writeAndFlush(data, promise: nil)
+        let buf = unwrapInboundIn(data)
+        peer?.writeAndFlush(buf, promise: nil)
     }
 
     func channelInactive(context: ChannelHandlerContext) {

@@ -49,7 +49,7 @@ struct SSHView: View {
             }
             .background(Color(.secondarySystemBackground))
         }
-        .onChange(of: profile?.id) { _ in
+        .onChange(of: profile?.id) {
             if let profile { session.connect(profile: profile) }
         }
         .onAppear {
@@ -176,8 +176,8 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
         func setTerminalTitle(source: TerminalView, title: String) {}
         func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
         func scrolled(source: TerminalView, position: Double) {}
-        func requestOpenLink(source: TerminalView, request: TerminalLinkRequest) {
-            if let url = URL(string: request.link),
+        func requestOpenLink(source: TerminalView, link: String, params: [String : String]) {
+            if let url = URL(string: link),
                let scheme = url.scheme?.lowercased(),
                scheme == "http" || scheme == "https" {
                 UIApplication.shared.open(url)

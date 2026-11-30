@@ -360,7 +360,7 @@ final class RFBClient: ObservableObject {
 
         var out = Data(count: 16)
         var outLen: size_t = 0
-        out.withUnsafeMutableBytes { outPtr in
+        _ = out.withUnsafeMutableBytes { outPtr in
             challenge.withUnsafeBytes { inPtr in
                 keyBytes.withUnsafeBytes { keyPtr in
                     CCCrypt(
