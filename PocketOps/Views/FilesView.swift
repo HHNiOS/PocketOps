@@ -175,12 +175,12 @@ struct FilesView: View {
             let list = try await client.withSFTP { sftp in
                 try await sftp.listDirectory(atPath: currentPath)
             }
-            let mapped = list.compactMap { msg -> RemoteFileItem? in
-                let name = msg.filename
+            let mapped = list.flatMap(\.components).compactMap { comp -> RemoteFileItem? in
+                let name = comp.filename
                 if name == "." || name == ".." { return nil }
                 let full = currentPath == "/" ? "/\(name)" : "\(currentPath)/\(name)"
-                let isDir = (msg.attributes.permissions ?? 0) & 0o40000 != 0
-                return RemoteFileItem(name: name, path: full, isDirectory: isDir, size: msg.attributes.size ?? 0)
+                let isDir = (comp.attributes.permissions ?? 0) & 0o40000 != 0
+                return RemoteFileItem(name: name, path: full, isDirectory: isDir, size: comp.attributes.size ?? 0)
             }.sorted {
                 if $0.isDirectory != $1.isDirectory { return $0.isDirectory }
                 return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
@@ -204,7 +204,7 @@ struct FilesView: View {
             defer { Task { try? await client.close() } }
             let buf = try await client.withSFTP { sftp in
                 try await sftp.withFile(filePath: item.path, flags: .read) { file in
-                    try await file.readToEnd()
+                    try await file.readAll()
                 }
             }
             await MainActor.run {
