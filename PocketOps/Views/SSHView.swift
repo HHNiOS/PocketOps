@@ -94,11 +94,15 @@ struct SSHView: View {
                 ForEach(tabs) { tab in
                     let isSelected = tab.id == activeTab?.id
                     SwiftTermRepresentable(session: tab.session, ui: ui)
+                        .padding(.horizontal, 4)
+                        .padding(.top, 4)
+                        .padding(.bottom, 6)
                         .opacity(isSelected ? 1 : 0)
                         .allowsHitTesting(isSelected)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
             .background(Color(ui.terminalTheme.bgUIColor))
 
             // Single Bottom Quick-Key Bar (only 1 Hide Keyboard button)
@@ -261,6 +265,10 @@ final class SSHSessionModel: ObservableObject {
                             self.send(q)
                         }
                     }
+                    if let tvCols = await MainActor.run(body: { self.terminalView?.getTerminal().cols }),
+                       let tvRows = await MainActor.run(body: { self.terminalView?.getTerminal().rows }) {
+                        try? await outbound.changeSize(width: max(10, tvCols), height: max(5, tvRows), pixelWidth: 0, pixelHeight: 0)
+                    }
                     for try await chunk in inbound {
                         switch chunk {
                         case .stdout(let buf), .stderr(let buf):
@@ -295,6 +303,18 @@ final class SSHSessionModel: ObservableObject {
             try? await writer.write(ByteBuffer(string: out))
         }
     }
+
+    func resize(cols: Int, rows: Int) {
+        guard let writer = stdinWriter else { return }
+        Task {
+            try? await writer.changeSize(
+                width: max(10, cols),
+                height: max(5, rows),
+                pixelWidth: 0,
+                pixelHeight: 0
+            )
+        }
+    }
 }
 
 private struct SwiftTermRepresentable: UIViewRepresentable {
@@ -308,6 +328,8 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
     func makeUIView(context: Context) -> TerminalView {
         let tv = TerminalView(frame: .zero)
         tv.terminalDelegate = context.coordinator
+        tv.contentInsetAdjustmentBehavior = .never
+        tv.clipsToBounds = true
         applyStyle(to: tv)
         session.terminalView = tv
         return tv
@@ -339,7 +361,12 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
             }
         }
 
-        func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {}
+        func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
+            Task { @MainActor in
+                session.resize(cols: newCols, rows: newRows)
+                source.scroll(toPosition: 1.0)
+            }
+        }
         func setTerminalTitle(source: TerminalView, title: String) {}
         func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
         func scrolled(source: TerminalView, position: Double) {}
