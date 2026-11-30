@@ -1,5 +1,7 @@
 # PocketOps
 
+**English** · [Tiếng Việt](#tiếng-việt)
+
 Native iOS (SwiftUI) app for **SSH**, **VNC (direct or over SSH Tunnel)**, **SFTP File Management**, and **Real-Time Server Monitoring** — designed for personal servers, home labs, and VPS without installing any server-side agent.
 
 ## Features
@@ -32,15 +34,47 @@ Native iOS (SwiftUI) app for **SSH**, **VNC (direct or over SSH Tunnel)**, **SFT
 
 ## Build
 
-### GitHub Actions (Automatic `.ipa`)
-Every push to `main` runs `.github/workflows/ios-build.yml` on `macos-15` and uploads `PocketOps-unsigned.ipa` as a workflow artifact.
-
-### Local macOS (Xcode 16+)
 ```bash
+# Automatic .ipa via GitHub Actions (.github/workflows/ios-build.yml)
+# Or locally on macOS (Xcode 16+):
 brew install xcodegen
 xcodegen generate
 open PocketOps.xcodeproj
 ```
+
+---
+
+# Tiếng Việt
+
+Ứng dụng iOS (SwiftUI) hỗ trợ **SSH**, **VNC (trực tiếp hoặc qua SSH Tunnel)**, **Quản lý file SFTP** và **Giám sát tài nguyên server theo thời gian thực** — dành cho server cá nhân, home lab và VPS mà không cần cài thêm agent lên server.
+
+## Tính năng chính
+
+- **Giám sát Server (`Status`)**
+  - **1 Host**: Tự động hiển thị đầy đủ chi tiết (CPU Matrix `SYS/USER/IOWAIT`, Cores, Load, Uptime, Memory/Page Cache/Swap, tốc độ mạng RX/TX & tổng lưu lượng, Disk I/O R/W & dung lượng, Top Processes).
+  - **Từ 2 Host trở lên**: Tự động thu gọn thành danh sách tổng quan nhiều server (có thể bật/tắt trong Cài đặt) kèm nút mở nhanh `SSH` và `VNC`.
+- **SSH Terminal (`SSH`)**
+  - Dùng **Citadel** (SwiftNIO SSH2) & **SwiftTerm** (`xterm-256color`).
+  - Thanh phím nhanh cho điện thoại (`ESC`, `TAB`, `CTRL` giữ trạng thái, mũi tên, `|`, `/`, `~`, `Ctrl+C`, `Paste` và nút **Ẩn bàn phím**).
+  - Hỗ trợ đăng nhập bằng mật khẩu hoặc Private Key (Ed25519 / RSA).
+- **Trình xem VNC (`VNC`)**
+  - Client **RFB 3.8** thuần Swift hỗ trợ **SSH Tunnel** (`createDirectTCPIPChannel`), không cần mở port `5900`/`5901` ra internet.
+  - **Chế độ Toàn màn hình xoay ngang** với menu **3 chấm (`...`) lơ lửng** để bật bàn phím, dán clipboard, gửi `Ctrl+Alt+Del`, reset zoom và thoát toàn màn hình.
+  - **Chuột cảm ứng thông minh**: Chạm 1 lần = Chuột trái, Chạm 2 lần = Double-click, Ấn giữ (0.45s) = Chuột phải (có rung phản hồi), Kéo 1 ngón = Kéo chuột, Chụm/mở 2 ngón = Zoom (`1.0x–4.0x`).
+- **Truy cập File qua SFTP (`Files`)**
+  - Duyệt thư mục từ xa, mở xem/chỉnh sửa file text/config và lưu trực tiếp qua SFTP, vuốt để xóa.
+- **Tùy chỉnh giao diện (`Settings`)**
+  - Chuyển đổi ngôn ngữ **Tiếng Việt / English** trực tiếp.
+  - Nền đen thuần (OLED) hoặc xám gốc iOS, chọn màu nhấn, chu kỳ cập nhật (`1s / 2s / 3s / 5s`) và bật/tắt từng khối monitor.
+  - Tùy chỉnh Terminal (**Đen thuần**, **Ubuntu**, **Matrix Green**, **Amber CRT**, **Dracula Dark**, **Solarized Dark**), kiểu chữ (`Menlo`, `Courier New`, `SF Mono`), cỡ chữ (`10–22 pt`) kèm **khung Demo xem trước trực tiếp**.
+
+## Kết nối từ xa tới Server cá nhân
+
+1. **Tailscale (Khuyên dùng — xuyên NAT/CGNAT, không cần mở port router)**
+   - Cài Tailscale trên server Linux (`curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`) và trên iPhone.
+   - Nhập IP `100.x.y.z` vào PocketOps và bật **Tunnel VNC qua SSH**.
+2. **Mở port Router + DDNS**
+   - Chỉ cần port-forward cổng SSH (ví dụ ngoài `2222` → trong `22`) trên router; giữ VNC (`5900`/`5901`) ở `127.0.0.1` và bật **Tunnel VNC qua SSH**.
 
 ## License & Copyright
 
