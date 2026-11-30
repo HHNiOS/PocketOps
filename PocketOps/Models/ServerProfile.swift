@@ -36,6 +36,12 @@ final class HostStore: ObservableObject {
         activeHostID = profile.id
     }
 
+    func update(_ profile: ServerProfile) {
+        if let idx = hosts.firstIndex(where: { $0.id == profile.id }) {
+            hosts[idx] = profile
+        }
+    }
+
     func delete(at offsets: IndexSet) {
         hosts.remove(atOffsets: offsets)
         if let active = activeHostID, !hosts.contains(where: { $0.id == active }) {

@@ -132,21 +132,22 @@ final class RFBClient: ObservableObject {
             switch state {
             case .handshakeVersion:
                 guard buffer.count >= 12 else { return }
-                buffer.removeFirst(12)
+                consume(12)
                 send(Data("RFB 003.008\n".utf8))
                 state = .securityTypes
 
             case .securityTypes:
                 guard buffer.count >= 1 else { return }
-                let count = Int(buffer[0])
+                let count = Int(byte(at: 0))
                 if count == 0 {
                     errorMessage = "Server từ chối kết nối VNC"
                     disconnect()
                     return
                 }
                 guard buffer.count >= 1 + count else { return }
-                let types = Array(buffer[1..<(1 + count)])
-                buffer.removeFirst(1 + count)
+                let start = buffer.startIndex
+                let types = Array(buffer[(start + 1)..<(start + 1 + count)])
+                consume(1 + count)
                 if types.contains(1) {
                     send(Data([1])) // None
                     state = .securityResult
@@ -162,7 +163,7 @@ final class RFBClient: ObservableObject {
             case .vncChallenge:
                 guard buffer.count >= 16 else { return }
                 let challenge = Data(buffer.prefix(16))
-                buffer.removeFirst(16)
+                consume(16)
                 let response = encryptVncChallenge(challenge, password: vncPassword)
                 send(response)
                 state = .securityResult
@@ -170,7 +171,7 @@ final class RFBClient: ObservableObject {
             case .securityResult:
                 guard buffer.count >= 4 else { return }
                 let result = readUInt32(at: 0)
-                buffer.removeFirst(4)
+                consume(4)
                 if result != 0 {
                     errorMessage = "Sai mật khẩu VNC hoặc xác thực thất bại"
                     disconnect()
@@ -185,7 +186,7 @@ final class RFBClient: ObservableObject {
                 let h = Int(readUInt16(at: 2))
                 let nameLen = Int(readUInt32(at: 20))
                 guard buffer.count >= 24 + nameLen else { return }
-                buffer.removeFirst(24 + nameLen)
+                consume(24 + nameLen)
 
                 self.width = w
                 self.height = h
@@ -201,7 +202,7 @@ final class RFBClient: ObservableObject {
 
             case .running:
                 guard buffer.count >= 1 else { return }
-                let msgType = buffer[0]
+                let msgType = byte(at: 0)
                 if msgType == 0 {
                     // FramebufferUpdate
                     guard buffer.count >= 4 else { return }
@@ -234,7 +235,7 @@ final class RFBClient: ObservableObject {
                             return
                         }
                     }
-                    buffer.removeFirst(offset)
+                    consume(offset)
                     renderFramebuffer()
                     requestFramebufferUpdate(incremental: true)
                 } else if msgType == 1 {
@@ -243,17 +244,17 @@ final class RFBClient: ObservableObject {
                     let count = Int(readUInt16(at: 4))
                     let total = 6 + count * 6
                     guard buffer.count >= total else { return }
-                    buffer.removeFirst(total)
+                    consume(total)
                 } else if msgType == 2 {
-                    buffer.removeFirst(1) // Bell
+                    consume(1) // Bell
                 } else if msgType == 3 {
                     // ServerCutText
                     guard buffer.count >= 8 else { return }
                     let len = Int(readUInt32(at: 4))
                     guard buffer.count >= 8 + len else { return }
-                    buffer.removeFirst(8 + len)
+                    consume(8 + len)
                 } else {
-                    buffer.removeFirst(1)
+                    consume(1)
                 }
             }
         }
@@ -295,13 +296,14 @@ final class RFBClient: ObservableObject {
     }
 
     private func blitRaw(rx: Int, ry: Int, rw: Int, rh: Int, offset: Int) {
+        let base = buffer.startIndex
         for row in 0..<rh {
             let dstY = ry + row
             guard dstY >= 0 && dstY < height else { continue }
             for col in 0..<rw {
                 let dstX = rx + col
                 guard dstX >= 0 && dstX < width else { continue }
-                let srcIdx = offset + (row * rw + col) * 4
+                let srcIdx = base + offset + (row * rw + col) * 4
                 let dstIdx = (dstY * width + dstX) * 4
                 framebuffer[dstIdx] = buffer[srcIdx]         // B
                 framebuffer[dstIdx + 1] = buffer[srcIdx + 1] // G
@@ -309,6 +311,18 @@ final class RFBClient: ObservableObject {
                 framebuffer[dstIdx + 3] = 255                // A
             }
         }
+    }
+
+    private func consume(_ count: Int) {
+        if count >= buffer.count {
+            buffer = Data()
+        } else {
+            buffer = Data(buffer.dropFirst(count))
+        }
+    }
+
+    private func byte(at offset: Int) -> UInt8 {
+        buffer[buffer.startIndex + offset]
     }
 
     private func renderFramebuffer() {
@@ -334,14 +348,16 @@ final class RFBClient: ObservableObject {
     }
 
     private func readUInt16(at offset: Int) -> UInt16 {
-        (UInt16(buffer[offset]) << 8) | UInt16(buffer[offset + 1])
+        let i = buffer.startIndex + offset
+        return (UInt16(buffer[i]) << 8) | UInt16(buffer[i + 1])
     }
 
     private func readUInt32(at offset: Int) -> UInt32 {
-        (UInt32(buffer[offset]) << 24)
-            | (UInt32(buffer[offset + 1]) << 16)
-            | (UInt32(buffer[offset + 2]) << 8)
-            | UInt32(buffer[offset + 3])
+        let i = buffer.startIndex + offset
+        return (UInt32(buffer[i]) << 24)
+            | (UInt32(buffer[i + 1]) << 16)
+            | (UInt32(buffer[i + 2]) << 8)
+            | UInt32(buffer[i + 3])
     }
 
     // VNC DES auth reverses bits of each key byte

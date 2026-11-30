@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var store: HostStore
-    @State private var selectedTab: Int = 3
+    @State private var selectedTab: Int = 4
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -24,11 +24,17 @@ struct ContentView: View {
                 }
                 .tag(2)
 
+            FilesView(profile: store.activeHost)
+                .tabItem {
+                    Label("Files", systemImage: "folder.fill")
+                }
+                .tag(3)
+
             HostsView(selectedTab: $selectedTab)
                 .tabItem {
                     Label("Hosts", systemImage: "server.rack")
                 }
-                .tag(3)
+                .tag(4)
         }
         .tint(.cyan)
     }

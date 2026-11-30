@@ -32,6 +32,15 @@ struct SSHView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    Button {
+                        dismissKeyboard()
+                    } label: {
+                        Image(systemName: "keyboard.chevron.compact.down")
+                            .font(.system(size: 14, weight: .semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 6))
+                    }
                     KeyButton("ESC") { session.send("\u{1b}") }
                     KeyButton("TAB") { session.send("\t") }
                     KeyButton("CTRL", active: session.ctrlSticky) { session.ctrlSticky.toggle() }
@@ -57,6 +66,11 @@ struct SSHView: View {
                 session.connect(profile: profile)
             }
         }
+    }
+
+    private func dismissKeyboard() {
+        session.terminalView?.resignFirstResponder()
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
 

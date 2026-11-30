@@ -15,13 +15,23 @@ struct StatsView: View {
             ScrollView {
                 if let profile {
                     VStack(spacing: 14) {
-                        HStack {
-                            Text("\(profile.username)@\(profile.host)")
-                                .font(.subheadline.bold())
+                        HStack(spacing: 10) {
+                            Circle()
+                                .fill(status == "Đang theo dõi" ? Color.green : Color.orange)
+                                .frame(width: 9, height: 9)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(profile.name)
+                                    .font(.subheadline.bold())
+                                Text("\(profile.username)@\(profile.host)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                             Spacer()
                             Text(status)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.caption.bold())
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.white.opacity(0.08), in: Capsule())
                         }
                         .padding(.horizontal, 4)
 
@@ -31,11 +41,11 @@ struct StatsView: View {
                                 .foregroundStyle(.red)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding()
-                                .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                                .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
                         }
 
                         // CPU
-                        StatCard(title: "CPU & Load", value: String(format: "%.1f%%", stats.cpuPercent), color: .cyan) {
+                        StatCard(title: "CPU & Load", icon: "cpu", value: String(format: "%.1f%%", stats.cpuPercent), color: .cyan) {
                             ProgressView(value: stats.cpuPercent, total: 100)
                                 .tint(barColor(stats.cpuPercent))
                             Text(String(format: "Load: %.2f / %.2f / %.2f · Uptime: %@", stats.load1, stats.load5, stats.load15, formatUptime(stats.uptimeSec)))
@@ -44,47 +54,49 @@ struct StatsView: View {
                         }
 
                         // Memory & Swap
-                        StatCard(title: "Memory & Swap", value: String(format: "%.1f%%", stats.memPercent), color: .green) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack {
-                                    Text("RAM")
-                                        .font(.caption.bold())
-                                    Spacer()
-                                    Text("\(formatKb(stats.memUsedKb)) / \(formatKb(stats.memTotalKb))")
-                                        .font(.caption)
+                        StatCard(title: "Memory & Swap", icon: "memorychip", value: String(format: "%.1f%%", stats.memPercent), color: .green) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("RAM").font(.caption.bold())
+                                        Spacer()
+                                        Text("\(formatKb(stats.memUsedKb)) / \(formatKb(stats.memTotalKb))")
+                                            .font(.caption.monospacedDigit())
+                                    }
+                                    ProgressView(value: stats.memPercent, total: 100)
+                                        .tint(barColor(stats.memPercent))
                                 }
-                                ProgressView(value: stats.memPercent, total: 100)
-                                    .tint(barColor(stats.memPercent))
 
-                                HStack {
-                                    Text("Swap")
-                                        .font(.caption.bold())
-                                    Spacer()
-                                    Text(stats.swapTotalKb > 0 ? "\(formatKb(stats.swapUsedKb)) / \(formatKb(stats.swapTotalKb))" : "Không có Swap")
-                                        .font(.caption)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("Swap").font(.caption.bold())
+                                        Spacer()
+                                        Text(stats.swapTotalKb > 0 ? "\(formatKb(stats.swapUsedKb)) / \(formatKb(stats.swapTotalKb))" : "Không có Swap")
+                                            .font(.caption.monospacedDigit())
+                                    }
+                                    ProgressView(value: stats.swapPercent, total: 100)
+                                        .tint(.purple)
                                 }
-                                ProgressView(value: stats.swapPercent, total: 100)
-                                    .tint(.purple)
                             }
                         }
 
                         // Network
-                        StatCard(title: "Tốc độ mạng", value: "", color: .cyan) {
+                        StatCard(title: "Tốc độ mạng", icon: "network", value: "", color: .cyan) {
                             HStack {
-                                Label(formatSpeed(stats.rxBytesPerSec), systemImage: "arrow.down")
-                                    .font(.subheadline.bold())
+                                Label(formatSpeed(stats.rxBytesPerSec), systemImage: "arrow.down.circle.fill")
+                                    .font(.subheadline.bold().monospacedDigit())
                                     .foregroundStyle(.green)
                                 Spacer()
-                                Label(formatSpeed(stats.txBytesPerSec), systemImage: "arrow.up")
-                                    .font(.subheadline.bold())
+                                Label(formatSpeed(stats.txBytesPerSec), systemImage: "arrow.up.circle.fill")
+                                    .font(.subheadline.bold().monospacedDigit())
                                     .foregroundStyle(.cyan)
                             }
-                            NetSparkline(rx: rxHistory, tx: txHistory)
-                                .frame(height: 64)
+                            SmoothNetChart(rx: rxHistory, tx: txHistory)
+                                .frame(height: 96)
                         }
 
                         // Disks
-                        StatCard(title: "Disk", value: "\(stats.disks.count) mount", color: .orange) {
+                        StatCard(title: "Disk", icon: "internaldrive", value: "\(stats.disks.count) mount", color: .orange) {
                             VStack(spacing: 10) {
                                 ForEach(stats.disks) { disk in
                                     VStack(alignment: .leading, spacing: 4) {
@@ -93,7 +105,7 @@ struct StatsView: View {
                                                 .font(.system(.caption, design: .monospaced).bold())
                                             Spacer()
                                             Text("\(formatKb(disk.usedKb)) / \(formatKb(disk.totalKb)) (\(Int(disk.percent))%)")
-                                                .font(.caption)
+                                                .font(.caption.monospacedDigit())
                                         }
                                         ProgressView(value: disk.percent, total: 100)
                                             .tint(barColor(disk.percent))
@@ -104,9 +116,14 @@ struct StatsView: View {
                     }
                     .padding()
                 } else {
-                    Text("Chọn hoặc thêm server ở tab Hosts.")
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 60)
+                    VStack(spacing: 10) {
+                        Image(systemName: "waveform.path.ecg")
+                            .font(.largeTitle)
+                            .foregroundStyle(.secondary)
+                        Text("Chọn hoặc thêm server ở tab Hosts.")
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 80)
                 }
             }
             .navigationTitle("Monitor")
@@ -141,7 +158,6 @@ struct StatsView: View {
                 try await Task.sleep(for: .seconds(2))
             }
         } catch is CancellationError {
-            // Task cancelled on tab/host change
         } catch {
             status = "Lỗi"
             errorMsg = error.localizedDescription
@@ -178,27 +194,37 @@ struct StatsView: View {
 
 private struct StatCard<Content: View>: View {
     let title: String
+    let icon: String
     let value: String
     let color: Color
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(color)
+                    .frame(width: 28, height: 28)
+                    .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
                 Text(title).font(.headline)
                 Spacer()
                 if !value.isEmpty {
-                    Text(value).font(.headline).foregroundStyle(color)
+                    Text(value).font(.headline.monospacedDigit()).foregroundStyle(color)
                 }
             }
             content()
         }
-        .padding()
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .padding(14)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Color.white.opacity(0.06), lineWidth: 1)
+        )
     }
 }
 
-private struct NetSparkline: View {
+private struct SmoothNetChart: View {
     let rx: [Double]
     let tx: [Double]
 
@@ -206,24 +232,80 @@ private struct NetSparkline: View {
         GeometryReader { geo in
             let maxVal = max(1024, (rx + tx).max() ?? 1024)
             ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.4))
-                linePath(data: rx, maxVal: maxVal, size: geo.size)
-                    .stroke(.green, lineWidth: 2)
-                linePath(data: tx, maxVal: maxVal, size: geo.size)
-                    .stroke(.cyan, lineWidth: 2)
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(Color.black.opacity(0.35))
+
+                // Subtle horizontal grid lines
+                VStack {
+                    Divider().opacity(0.25)
+                    Spacer()
+                    Divider().opacity(0.25)
+                    Spacer()
+                    Divider().opacity(0.25)
+                }
+                .padding(.vertical, 8)
+
+                // Area fills
+                smoothAreaPath(data: rx, maxVal: maxVal, size: geo.size)
+                    .fill(LinearGradient(colors: [.green.opacity(0.32), .green.opacity(0.0)], startPoint: .top, endPoint: .bottom))
+                smoothAreaPath(data: tx, maxVal: maxVal, size: geo.size)
+                    .fill(LinearGradient(colors: [.cyan.opacity(0.28), .cyan.opacity(0.0)], startPoint: .top, endPoint: .bottom))
+
+                // Smooth Bezier strokes
+                smoothLinePath(data: rx, maxVal: maxVal, size: geo.size)
+                    .stroke(.green, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                smoothLinePath(data: tx, maxVal: maxVal, size: geo.size)
+                    .stroke(.cyan, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private func points(data: [Double], maxVal: Double, size: CGSize) -> [CGPoint] {
+        guard data.count >= 2 else { return [] }
+        return data.enumerated().map { idx, val in
+            let x = CGFloat(idx) / CGFloat(data.count - 1) * size.width
+            let y = size.height - CGFloat(val / maxVal) * (size.height - 14) - 6
+            return CGPoint(x: x, y: y)
+        }
+    }
+
+    private func smoothLinePath(data: [Double], maxVal: Double, size: CGSize) -> Path {
+        let pts = points(data: data, maxVal: maxVal, size: size)
+        return Path { path in
+            guard pts.count >= 2 else { return }
+            path.move(to: pts[0])
+            for i in 1..<pts.count {
+                let prev = pts[i - 1]
+                let curr = pts[i]
+                let midX = (prev.x + curr.x) / 2
+                path.addCurve(
+                    to: curr,
+                    control1: CGPoint(x: midX, y: prev.y),
+                    control2: CGPoint(x: midX, y: curr.y)
+                )
             }
         }
     }
 
-    private func linePath(data: [Double], maxVal: Double, size: CGSize) -> Path {
-        Path { path in
-            guard data.count >= 2 else { return }
-            for (idx, val) in data.enumerated() {
-                let x = CGFloat(idx) / CGFloat(data.count - 1) * size.width
-                let y = size.height - CGFloat(val / maxVal) * (size.height - 8) - 4
-                if idx == 0 { path.move(to: CGPoint(x: x, y: y)) }
-                else { path.addLine(to: CGPoint(x: x, y: y)) }
+    private func smoothAreaPath(data: [Double], maxVal: Double, size: CGSize) -> Path {
+        let pts = points(data: data, maxVal: maxVal, size: size)
+        return Path { path in
+            guard pts.count >= 2 else { return }
+            path.move(to: CGPoint(x: pts[0].x, y: size.height))
+            path.addLine(to: pts[0])
+            for i in 1..<pts.count {
+                let prev = pts[i - 1]
+                let curr = pts[i]
+                let midX = (prev.x + curr.x) / 2
+                path.addCurve(
+                    to: curr,
+                    control1: CGPoint(x: midX, y: prev.y),
+                    control2: CGPoint(x: midX, y: curr.y)
+                )
             }
+            path.addLine(to: CGPoint(x: pts.last!.x, y: size.height))
+            path.closeSubpath()
         }
     }
 }
