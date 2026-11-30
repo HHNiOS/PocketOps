@@ -64,7 +64,7 @@ struct StatsView: View {
                     .background(ui.backgroundColor.ignoresSafeArea())
                 }
             }
-            .navigationTitle(store.hosts.count == 1 ? store.hosts[0].name : "Status")
+            .navigationTitle(store.hosts.count == 1 ? store.hosts[0].name : ui.t("Trạng thái", "Status"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -96,7 +96,7 @@ private struct ServerSummaryRow: View {
                 Text(profile.name)
                     .font(.headline)
                 Spacer()
-                Text(isConnected ? "connected" : "connecting")
+                Text(isConnected ? ui.t("đã kết nối", "connected") : ui.t("đang kết nối", "connecting"))
                     .font(.caption2)
                     .foregroundStyle(isConnected ? .green : .secondary)
 
@@ -123,7 +123,7 @@ private struct ServerSummaryRow: View {
                 // Load Ring
                 VStack(spacing: 4) {
                     MiniRing(percent: min(100, (stats.load1 / Double(max(1, stats.cores))) * 100), color: usageColor(min(100, (stats.load1 / Double(max(1, stats.cores))) * 100)), label: String(format: "%.1f", stats.load1))
-                    Text("Load")
+                    Text(ui.t("Tải", "Load"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -131,7 +131,7 @@ private struct ServerSummaryRow: View {
                 // Mem Ring
                 VStack(spacing: 4) {
                     MiniRing(percent: stats.memPercent, color: usageColor(stats.memPercent), label: "\(Int(stats.memPercent))%")
-                    Text("Mem")
+                    Text("RAM")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -144,7 +144,7 @@ private struct ServerSummaryRow: View {
                         .font(.caption.monospacedDigit().bold())
                     Text("↓ \(formatCompactSpeed(stats.rxBytesPerSec))")
                         .font(.caption.monospacedDigit().bold())
-                    Text("Net")
+                    Text(ui.t("Mạng", "Net"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -155,7 +155,7 @@ private struct ServerSummaryRow: View {
                         .font(.caption.monospacedDigit().bold())
                     Text("W \(formatCompactSpeed(stats.diskWriteBytesPerSec))")
                         .font(.caption.monospacedDigit().bold())
-                    Text("Disk")
+                    Text(ui.t("Ổ đĩa", "Disk"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -244,8 +244,8 @@ struct ServerDetailView: View {
                             Text("\(Int(stats.cpuPercent))%")
                                 .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
                             Spacer()
-                            CpuBreakdownItem(label: "SYS", value: stats.cpuSysPercent, color: .red)
-                            CpuBreakdownItem(label: "USER", value: stats.cpuUserPercent, color: .green)
+                            CpuBreakdownItem(label: ui.t("HỆ THỐNG", "SYS"), value: stats.cpuSysPercent, color: .red)
+                            CpuBreakdownItem(label: ui.t("NGƯỜI DÙNG", "USER"), value: stats.cpuUserPercent, color: .green)
                             CpuBreakdownItem(label: "IOWAIT", value: stats.cpuIowaitPercent, color: .purple)
                         }
 
@@ -255,14 +255,14 @@ struct ServerDetailView: View {
                         Divider()
 
                         HStack {
-                            StatFoot(label: "CORES", value: "\(stats.cores)")
+                            StatFoot(label: ui.t("NHÂN", "CORES"), value: "\(stats.cores)")
                             Spacer()
-                            StatFoot(label: "IDLE", value: "\(Int(stats.cpuIdlePercent))%")
+                            StatFoot(label: ui.t("RẢNH", "IDLE"), value: "\(Int(stats.cpuIdlePercent))%")
                             Spacer()
-                            StatFoot(label: "UPTIME", value: formatUptime(stats.uptimeSec))
+                            StatFoot(label: ui.t("HOẠT ĐỘNG", "UPTIME"), value: formatUptime(stats.uptimeSec))
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("LOAD")
+                                Text(ui.t("TẢI", "LOAD"))
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                                 Text(String(format: "%.1f/%.1f/%.1f", stats.load1, stats.load5, stats.load15))
@@ -279,9 +279,9 @@ struct ServerDetailView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 16) {
-                                StatFoot(label: "FREE", value: formatCompactBytes(stats.memFreeKb * 1024), dotColor: .green)
-                                StatFoot(label: "USED", value: formatCompactBytes(stats.memUsedKb * 1024), dotColor: .orange)
-                                StatFoot(label: "CACHE", value: formatCompactBytes(stats.memCachedKb * 1024), dotColor: .yellow)
+                                StatFoot(label: ui.t("TRỐNG", "FREE"), value: formatCompactBytes(stats.memFreeKb * 1024), dotColor: .green)
+                                StatFoot(label: ui.t("ĐÃ DÙNG", "USED"), value: formatCompactBytes(stats.memUsedKb * 1024), dotColor: .orange)
+                                StatFoot(label: ui.t("ĐỆM", "CACHE"), value: formatCompactBytes(stats.memCachedKb * 1024), dotColor: .yellow)
                             }
                             if stats.swapTotalKb > 0 {
                                 Text("Swap: \(formatCompactBytes(stats.swapUsedKb * 1024)) / \(formatCompactBytes(stats.swapTotalKb * 1024)) (\(Int(stats.swapPercent))%)")
@@ -304,7 +304,7 @@ struct ServerDetailView: View {
                                 Text("↓ \(formatCompactSpeed(stats.rxBytesPerSec))")
                                     .font(.subheadline.bold().monospacedDigit())
                                     .foregroundStyle(.green)
-                                Text("Total ↓ \(formatCompactBytes(stats.totalRxBytes))")
+                                Text("\(ui.t("Tổng tải xuống", "Total ↓")) \(formatCompactBytes(stats.totalRxBytes))")
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }
@@ -313,7 +313,7 @@ struct ServerDetailView: View {
                                 Text("↑ \(formatCompactSpeed(stats.txBytesPerSec))")
                                     .font(.subheadline.bold().monospacedDigit())
                                     .foregroundStyle(ui.accent)
-                                Text("Total ↑ \(formatCompactBytes(stats.totalTxBytes))")
+                                Text("\(ui.t("Tổng tải lên", "Total ↑")) \(formatCompactBytes(stats.totalTxBytes))")
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }
@@ -329,7 +329,7 @@ struct ServerDetailView: View {
                 if ui.showDiskIO {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
-                            Text("Disk I/O")
+                            Text(ui.t("Ổ đĩa & Tốc độ I/O", "Disk I/O"))
                                 .font(.subheadline.bold())
                             Spacer()
                             Text("R \(formatCompactSpeed(stats.diskReadBytesPerSec)) · W \(formatCompactSpeed(stats.diskWriteBytesPerSec))")
@@ -360,7 +360,7 @@ struct ServerDetailView: View {
                 // Top Processes
                 if ui.showProcesses && !stats.processes.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Top Processes")
+                        Text(ui.t("Tiến trình chạy nhiều nhất", "Top Processes"))
                             .font(.subheadline.bold())
                         ForEach(stats.processes) { p in
                             HStack {

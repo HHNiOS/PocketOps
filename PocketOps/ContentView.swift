@@ -9,7 +9,7 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             StatsView(profile: store.activeHost, selectedTab: $selectedTab)
                 .tabItem {
-                    Label("Status", systemImage: "waveform.path.ecg")
+                    Label(ui.t("Trạng thái", "Status"), systemImage: "waveform.path.ecg")
                 }
                 .tag(0)
 
@@ -27,13 +27,13 @@ struct ContentView: View {
 
             FilesView(profile: store.activeHost, selectedTab: $selectedTab)
                 .tabItem {
-                    Label("Files", systemImage: "folder.fill")
+                    Label(ui.t("Tệp tin", "Files"), systemImage: "folder.fill")
                 }
                 .tag(3)
 
             HostsView(selectedTab: $selectedTab)
                 .tabItem {
-                    Label("Hosts", systemImage: "server.rack")
+                    Label(ui.t("Máy chủ", "Hosts"), systemImage: "server.rack")
                 }
                 .tag(4)
         }
