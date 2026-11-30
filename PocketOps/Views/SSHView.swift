@@ -9,26 +9,43 @@ struct SSHView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 10) {
+                StatusPill(
+                    text: session.status,
+                    color: session.status == "Đã kết nối" ? AppTheme.emerald : (session.status == "Lỗi" ? AppTheme.red : AppTheme.amber),
+                    pulsing: session.status == "Đã kết nối"
+                )
                 Text(profile.map { "\($0.username)@\($0.host)" } ?? "Chưa chọn server")
-                    .font(.caption.bold())
-                Spacer()
-                Text(session.status)
-                    .font(.caption)
+                    .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
-                Button("Reconnect") {
-                    if let profile {
-                        session.connect(profile: profile)
-                    }
+                    .lineLimit(1)
+                Spacer()
+                Button {
+                    dismissKeyboard()
+                } label: {
+                    Image(systemName: "keyboard.chevron.compact.down")
+                        .font(.subheadline)
+                        .padding(6)
+                        .background(AppTheme.surface, in: Circle())
                 }
-                .font(.caption.bold())
+                Button {
+                    if let profile { session.connect(profile: profile) }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.subheadline.bold())
+                        .padding(6)
+                        .background(AppTheme.cyan.opacity(0.16), in: Circle())
+                        .foregroundStyle(AppTheme.cyan)
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(Color(.secondarySystemBackground))
+            .background(AppTheme.card)
+            .overlay(Rectangle().frame(height: 1).foregroundStyle(AppTheme.border), alignment: .bottom)
 
             SwiftTermRepresentable(session: session)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(AppTheme.bg)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -37,9 +54,10 @@ struct SSHView: View {
                     } label: {
                         Image(systemName: "keyboard.chevron.compact.down")
                             .font(.system(size: 14, weight: .semibold))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 6))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 7)
+                            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 8))
+                            .foregroundStyle(AppTheme.cyan)
                     }
                     KeyButton("ESC") { session.send("\u{1b}") }
                     KeyButton("TAB") { session.send("\t") }
@@ -52,12 +70,19 @@ struct SSHView: View {
                     KeyButton("/") { session.send("/") }
                     KeyButton("~") { session.send("~") }
                     KeyButton("Ctrl+C") { session.send("\u{03}") }
+                    KeyButton("Paste") {
+                        if let text = UIPasteboard.general.string {
+                            session.send(text)
+                        }
+                    }
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.vertical, 7)
             }
-            .background(Color(.secondarySystemBackground))
+            .background(AppTheme.card)
+            .overlay(Rectangle().frame(height: 1).foregroundStyle(AppTheme.border), alignment: .top)
         }
+        .background(AppTheme.bg)
         .onChange(of: profile?.id) {
             if let profile { session.connect(profile: profile) }
         }
@@ -88,9 +113,9 @@ private struct KeyButton: View {
     var body: some View {
         Button(title, action: action)
             .font(.system(size: 12, weight: .semibold, design: .monospaced))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(active ? Color.cyan : Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 6))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 7)
+            .background(active ? AppTheme.cyan : AppTheme.surface, in: RoundedRectangle(cornerRadius: 8))
             .foregroundStyle(active ? .black : .primary)
     }
 }
@@ -109,7 +134,7 @@ final class SSHSessionModel: ObservableObject {
         hasConnectedOnce = true
         task?.cancel()
         status = "Đang kết nối..."
-        terminalView?.feed(text: "\r\nConnecting to \(profile.username)@\(profile.host)...\r\n")
+        terminalView?.feed(text: "\r\n\u{1b}[36mConnecting to \(profile.username)@\(profile.host)...\u{1b}[0m\r\n")
 
         task = Task {
             do {
@@ -137,7 +162,7 @@ final class SSHSessionModel: ObservableObject {
             } catch {
                 await MainActor.run {
                     self.status = "Lỗi"
-                    self.terminalView?.feed(text: "\r\n[Error] \(error.localizedDescription)\r\n")
+                    self.terminalView?.feed(text: "\r\n\u{1b}[31m[Error] \(error.localizedDescription)\u{1b}[0m\r\n")
                 }
             }
         }
@@ -168,8 +193,8 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
     func makeUIView(context: Context) -> TerminalView {
         let tv = TerminalView(frame: .zero)
         tv.terminalDelegate = context.coordinator
-        tv.nativeBackgroundColor = UIColor(red: 0.04, green: 0.06, blue: 0.09, alpha: 1)
-        tv.nativeForegroundColor = UIColor(white: 0.92, alpha: 1)
+        tv.nativeBackgroundColor = UIColor(red: 0.008, green: 0.024, blue: 0.090, alpha: 1)
+        tv.nativeForegroundColor = UIColor(red: 0.973, green: 0.980, blue: 0.988, alpha: 1)
         session.terminalView = tv
         return tv
     }

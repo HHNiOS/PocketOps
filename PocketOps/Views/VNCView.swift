@@ -8,14 +8,28 @@ struct VNCView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("VNC\(profile?.vncOverSsh == true ? " (SSH Tunnel)" : ""): \(rfb.statusText)")
-                    .font(.caption.bold())
+            HStack(spacing: 10) {
+                StatusPill(
+                    text: rfb.statusText,
+                    color: rfb.isConnected ? AppTheme.emerald : (rfb.errorMessage != nil ? AppTheme.red : AppTheme.amber),
+                    pulsing: rfb.isConnected
+                )
+                if profile?.vncOverSsh == true {
+                    Text("SSH Tunnel")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(AppTheme.surface, in: Capsule())
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button("Ctrl+Alt+Del") {
                     rfb.sendCtrlAltDel()
                 }
-                .font(.caption)
+                .font(.caption.bold())
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(AppTheme.surface, in: Capsule())
                 .disabled(!rfb.isConnected)
 
                 Button(rfb.isConnected ? "Ngắt" : "Kết nối") {
@@ -28,24 +42,31 @@ struct VNCView: View {
                     }
                 }
                 .font(.caption.bold())
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(rfb.isConnected ? AppTheme.red.opacity(0.2) : AppTheme.cyan, in: Capsule())
+                .foregroundStyle(rfb.isConnected ? AppTheme.red : .black)
                 .disabled(profile == nil)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(Color(.secondarySystemBackground))
+            .background(AppTheme.card)
+            .overlay(Rectangle().frame(height: 1).foregroundStyle(AppTheme.border), alignment: .bottom)
 
             if let err = rfb.errorMessage {
-                Text(err)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .padding(8)
-                    .frame(maxWidth: .infinity)
-                    .background(Color.red.opacity(0.15))
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                    Text(err).font(.caption)
+                }
+                .foregroundStyle(AppTheme.red)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppTheme.red.opacity(0.14))
             }
 
             GeometryReader { geo in
                 ZStack {
-                    Color.black
+                    AppTheme.bg
                     if let img = rfb.frameImage {
                         Image(uiImage: img)
                             .resizable()
@@ -61,14 +82,47 @@ struct VNCView: View {
                                 rfb.sendPointerEvent(x: ix, y: iy, buttonMask: 1)
                                 rfb.sendPointerEvent(x: ix, y: iy, buttonMask: 0)
                             }
+
+                        if scale > 1.05 {
+                            VStack {
+                                Spacer()
+                                HStack {
+                                    Spacer()
+                                    Button(String(format: "%.1fx · Reset", scale)) {
+                                        withAnimation(.spring()) { scale = 1.0 }
+                                    }
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(.ultraThinMaterial, in: Capsule())
+                                    .padding(12)
+                                }
+                            }
+                        }
                     } else {
-                        VStack(spacing: 12) {
-                            Image(systemName: "display")
-                                .font(.largeTitle)
-                                .foregroundStyle(.secondary)
-                            Text(profile.map { "Nhấn Kết nối tới \($0.host):\($0.vncPort)" } ?? "Chưa chọn server")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                        VStack(spacing: 16) {
+                            ZStack {
+                                Circle()
+                                    .fill(AppTheme.cyan.opacity(0.14))
+                                    .frame(width: 72, height: 72)
+                                Image(systemName: "display")
+                                    .font(.system(size: 32))
+                                    .foregroundStyle(AppTheme.cyan)
+                            }
+                            Text(profile.map { "\($0.host):\($0.vncPort)" } ?? "Chưa chọn server")
+                                .font(.headline.monospaced())
+                            if let profile {
+                                Button {
+                                    connectRemoteVnc(profile: profile)
+                                } label: {
+                                    Label("Mở màn hình VNC", systemImage: "play.fill")
+                                        .font(.subheadline.bold())
+                                        .padding(.horizontal, 20)
+                                        .padding(.vertical, 12)
+                                        .background(AppTheme.cyan, in: Capsule())
+                                        .foregroundStyle(.black)
+                                }
+                            }
                         }
                     }
                 }

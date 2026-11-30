@@ -8,80 +8,105 @@ struct HostsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if store.hosts.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "server.rack")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                        Text("Chưa có server nào. Nhấn + để thêm.")
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 32)
-                    .listRowBackground(Color.clear)
-                }
+            ZStack {
+                AppTheme.bg.ignoresSafeArea()
 
-                ForEach(store.hosts) { host in
-                    let isActive = store.activeHostID == host.id
-                    HStack(spacing: 12) {
-                        Button {
-                            store.activeHostID = host.id
-                            selectedTab = 0
-                        } label: {
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    Circle()
-                                        .fill(isActive ? Color.cyan.opacity(0.2) : Color.white.opacity(0.06))
-                                        .frame(width: 40, height: 40)
-                                    Image(systemName: "server.rack")
-                                        .foregroundStyle(isActive ? .cyan : .secondary)
-                                }
-
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 6) {
-                                        Text(host.name)
-                                            .font(.headline)
-                                            .foregroundStyle(.primary)
-                                        if isActive {
-                                            Text("Đang chọn")
-                                                .font(.caption2.bold())
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(Color.cyan.opacity(0.2), in: Capsule())
-                                                .foregroundStyle(.cyan)
-                                        }
-                                    }
-                                    Text("\(host.username)@\(host.host):\(host.sshPort) · VNC :\(host.vncPort)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            editingHost = host
-                        } label: {
-                            Image(systemName: "pencil.circle.fill")
-                                .font(.title3)
+                List {
+                    if store.hosts.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "server.rack")
+                                .font(.system(size: 42))
+                                .foregroundStyle(AppTheme.cyan.opacity(0.75))
+                            Text("Chưa có server nào")
+                                .font(.headline)
+                            Text("Nhấn nút + ở góc trên để thêm server cá nhân hoặc VPS.")
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                         }
-                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 48)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
-                    .padding(.vertical, 4)
-                    .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                        Button {
-                            editingHost = host
-                        } label: {
-                            Label("Sửa", systemImage: "pencil")
+
+                    ForEach(store.hosts) { host in
+                        let isActive = store.activeHostID == host.id
+                        HStack(spacing: 12) {
+                            Button {
+                                store.activeHostID = host.id
+                                selectedTab = 0
+                            } label: {
+                                HStack(spacing: 12) {
+                                    ZStack {
+                                        Circle()
+                                            .fill(isActive ? AppTheme.cyan.opacity(0.2) : AppTheme.surface)
+                                            .frame(width: 44, height: 44)
+                                        Image(systemName: "server.rack")
+                                            .foregroundStyle(isActive ? AppTheme.cyan : .secondary)
+                                    }
+
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        HStack(spacing: 6) {
+                                            Text(host.name)
+                                                .font(.headline)
+                                                .foregroundStyle(.primary)
+                                            if isActive {
+                                                StatusPill(text: "Đang chọn", color: AppTheme.cyan)
+                                            }
+                                        }
+                                        Text("\(host.username)@\(host.host):\(host.sshPort)")
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(.secondary)
+                                        HStack(spacing: 6) {
+                                            Text("VNC :\(host.vncPort)")
+                                            if host.vncOverSsh {
+                                                Text("· SSH Tunnel")
+                                                    .foregroundStyle(AppTheme.emerald)
+                                            }
+                                        }
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                editingHost = host
+                            } label: {
+                                Image(systemName: "slider.horizontal.3")
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 36, height: 36)
+                                    .background(AppTheme.surface, in: Circle())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .tint(.blue)
+                        .padding(14)
+                        .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(isActive ? AppTheme.cyan.opacity(0.45) : AppTheme.border, lineWidth: 1)
+                        )
+                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                            Button {
+                                editingHost = host
+                            } label: {
+                                Label("Sửa", systemImage: "pencil")
+                            }
+                            .tint(.blue)
+                        }
                     }
+                    .onDelete(perform: store.delete)
                 }
-                .onDelete(perform: store.delete)
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
             .navigationTitle("Servers")
             .toolbar {
@@ -91,6 +116,7 @@ struct HostsView: View {
                     } label: {
                         Image(systemName: "plus.circle.fill")
                             .font(.title3)
+                            .foregroundStyle(AppTheme.cyan)
                     }
                 }
             }
@@ -142,7 +168,7 @@ private struct HostEditorSheet: View {
         NavigationStack {
             Form {
                 Section("Server") {
-                    TextField("Tên gợi nhớ (vd: VPS HCM)", text: $name)
+                    TextField("Tên gợi nhớ (vd: Server Nhà)", text: $name)
                     TextField("IP hoặc Hostname *", text: $host)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
@@ -160,7 +186,7 @@ private struct HostEditorSheet: View {
                         .font(.system(.caption, design: .monospaced))
                 }
                 Section("VNC") {
-                    TextField("VNC Port", text: $vncPort)
+                    TextField("VNC Port (5900 hoặc 5901)", text: $vncPort)
                         .keyboardType(.numberPad)
                     SecureField("Mật khẩu VNC", text: $vncPassword)
                     Toggle("Tunnel VNC qua SSH (khuyên dùng)", isOn: $vncOverSsh)

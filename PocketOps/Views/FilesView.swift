@@ -23,92 +23,108 @@ struct FilesView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                if let profile {
-                    HStack(spacing: 8) {
-                        Button {
-                            goUp()
-                        } label: {
-                            Image(systemName: "arrow.up.circle.fill")
-                                .font(.title3)
-                        }
-                        .disabled(currentPath == "/")
+            ZStack {
+                AppTheme.bg.ignoresSafeArea()
 
-                        Text(currentPath)
-                            .font(.system(.caption, design: .monospaced))
-                            .lineLimit(1)
-                            .truncationMode(.head)
-
-                        Spacer()
-
-                        Button {
-                            Task { await loadDirectory(profile: profile) }
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(Color(.secondarySystemBackground))
-
-                    if let errorMsg {
-                        Text(errorMsg)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.red.opacity(0.12))
-                    }
-
-                    if isLoading {
-                        ProgressView("Đang tải...")
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else {
-                        List(items) { item in
+                VStack(spacing: 0) {
+                    if let profile {
+                        HStack(spacing: 10) {
                             Button {
-                                if item.isDirectory {
-                                    currentPath = item.path
-                                    Task { await loadDirectory(profile: profile) }
-                                } else {
-                                    Task { await openFile(profile: profile, item: item) }
-                                }
+                                goUp()
                             } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: item.isDirectory ? "folder.fill" : "doc.text")
-                                        .foregroundStyle(item.isDirectory ? .cyan : .secondary)
-                                        .font(.title3)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.name)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.primary)
-                                        if !item.isDirectory {
-                                            Text(formatBytes(item.size))
-                                                .font(.caption2)
+                                Image(systemName: "arrow.up")
+                                    .font(.caption.bold())
+                                    .frame(width: 30, height: 30)
+                                    .background(AppTheme.surface, in: Circle())
+                            }
+                            .disabled(currentPath == "/")
+
+                            Text(currentPath)
+                                .font(.system(.caption, design: .monospaced))
+                                .lineLimit(1)
+                                .truncationMode(.head)
+
+                            Spacer()
+
+                            Button {
+                                Task { await loadDirectory(profile: profile) }
+                            } label: {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.caption.bold())
+                                    .frame(width: 30, height: 30)
+                                    .background(AppTheme.surface, in: Circle())
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(AppTheme.card)
+                        .overlay(Rectangle().frame(height: 1).foregroundStyle(AppTheme.border), alignment: .bottom)
+
+                        if let errorMsg {
+                            Text(errorMsg)
+                                .font(.caption)
+                                .foregroundStyle(AppTheme.red)
+                                .padding(10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(AppTheme.red.opacity(0.12))
+                        }
+
+                        if isLoading {
+                            ProgressView("Đang tải...")
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
+                            List(items) { item in
+                                Button {
+                                    if item.isDirectory {
+                                        currentPath = item.path
+                                        Task { await loadDirectory(profile: profile) }
+                                    } else {
+                                        Task { await openFile(profile: profile, item: item) }
+                                    }
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: item.isDirectory ? "folder.fill" : "doc.text.fill")
+                                            .foregroundStyle(item.isDirectory ? AppTheme.cyan : .secondary)
+                                            .frame(width: 32, height: 32)
+                                            .background(
+                                                (item.isDirectory ? AppTheme.cyan : Color.white).opacity(0.10),
+                                                in: RoundedRectangle(cornerRadius: 8)
+                                            )
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(item.name)
+                                                .font(.subheadline)
+                                                .foregroundStyle(.primary)
+                                            if !item.isDirectory {
+                                                Text(formatBytes(item.size))
+                                                    .font(.caption2.monospacedDigit())
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
+                                        Spacer()
+                                        if item.isDirectory {
+                                            Image(systemName: "chevron.right")
+                                                .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
                                     }
-                                    Spacer()
-                                    if item.isDirectory {
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                }
+                                .listRowBackground(AppTheme.bg)
+                                .swipeActions(edge: .trailing) {
+                                    Button(role: .destructive) {
+                                        Task { await deleteItem(profile: profile, item: item) }
+                                    } label: {
+                                        Label("Xóa", systemImage: "trash")
                                     }
                                 }
                             }
-                            .swipeActions(edge: .trailing) {
-                                Button(role: .destructive) {
-                                    Task { await deleteItem(profile: profile, item: item) }
-                                } label: {
-                                    Label("Xóa", systemImage: "trash")
-                                }
-                            }
+                            .listStyle(.plain)
+                            .scrollContentBackground(.hidden)
                         }
-                        .listStyle(.plain)
+                    } else {
+                        Text("Chọn hoặc thêm server ở tab Hosts.")
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 80)
                     }
-                } else {
-                    Text("Chọn hoặc thêm server ở tab Hosts.")
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 80)
                 }
             }
             .navigationTitle("Files (SFTP)")

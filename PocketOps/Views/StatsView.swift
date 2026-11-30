@@ -12,118 +12,201 @@ struct StatsView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                if let profile {
-                    VStack(spacing: 14) {
-                        HStack(spacing: 10) {
-                            Circle()
-                                .fill(status == "Đang theo dõi" ? Color.green : Color.orange)
-                                .frame(width: 9, height: 9)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(profile.name)
-                                    .font(.subheadline.bold())
-                                Text("\(profile.username)@\(profile.host)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text(status)
-                                .font(.caption.bold())
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Color.white.opacity(0.08), in: Capsule())
-                        }
-                        .padding(.horizontal, 4)
+            ZStack {
+                AppTheme.bg.ignoresSafeArea()
 
-                        if let errorMsg {
-                            Text(errorMsg)
-                                .font(.caption)
-                                .foregroundStyle(.red)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding()
-                                .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                        }
+                ScrollView {
+                    if let profile {
+                        VStack(spacing: 14) {
+                            // Server Hero Banner
+                            OLEDCard {
+                                HStack(spacing: 12) {
+                                    ZStack {
+                                        Circle()
+                                            .fill(AppTheme.cyan.opacity(0.15))
+                                            .frame(width: 44, height: 44)
+                                        Image(systemName: "server.rack")
+                                            .font(.title3)
+                                            .foregroundStyle(AppTheme.cyan)
+                                    }
 
-                        // CPU
-                        StatCard(title: "CPU & Load", icon: "cpu", value: String(format: "%.1f%%", stats.cpuPercent), color: .cyan) {
-                            ProgressView(value: stats.cpuPercent, total: 100)
-                                .tint(barColor(stats.cpuPercent))
-                            Text(String(format: "Load: %.2f / %.2f / %.2f · Uptime: %@", stats.load1, stats.load5, stats.load15, formatUptime(stats.uptimeSec)))
-                                .font(.caption)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(profile.name)
+                                            .font(.headline)
+                                        Text("\(profile.username)@\(profile.host):\(profile.sshPort)")
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    StatusPill(
+                                        text: status,
+                                        color: status == "Đang theo dõi" ? AppTheme.emerald : (status == "Lỗi" ? AppTheme.red : AppTheme.amber),
+                                        pulsing: status == "Đang theo dõi"
+                                    )
+                                }
+
+                                Divider().overlay(AppTheme.border)
+
+                                HStack {
+                                    Label("Uptime: \(formatUptime(stats.uptimeSec))", systemImage: "clock")
+                                    Spacer()
+                                    Label(String(format: "Load: %.2f · %.2f · %.2f", stats.load1, stats.load5, stats.load15), systemImage: "gauge.medium")
+                                }
+                                .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
-                        }
+                            }
 
-                        // Memory & Swap
-                        StatCard(title: "Memory & Swap", icon: "memorychip", value: String(format: "%.1f%%", stats.memPercent), color: .green) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text("RAM").font(.caption.bold())
-                                        Spacer()
-                                        Text("\(formatKb(stats.memUsedKb)) / \(formatKb(stats.memTotalKb))")
-                                            .font(.caption.monospacedDigit())
-                                    }
-                                    ProgressView(value: stats.memPercent, total: 100)
-                                        .tint(barColor(stats.memPercent))
+                            if let errorMsg {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .foregroundStyle(AppTheme.red)
+                                    Text(errorMsg)
+                                        .font(.caption)
+                                        .foregroundStyle(AppTheme.red)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(14)
+                                .background(AppTheme.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(AppTheme.red.opacity(0.3), lineWidth: 1))
+                            }
+
+                            // 2-Column Hero Ring Gauges: CPU & RAM
+                            HStack(spacing: 12) {
+                                MetricRingGauge(
+                                    title: "CPU",
+                                    subtitle: String(format: "Load %.2f", stats.load1),
+                                    percent: stats.cpuPercent,
+                                    color: AppTheme.usageColor(stats.cpuPercent),
+                                    icon: "cpu"
+                                )
+                                MetricRingGauge(
+                                    title: "RAM",
+                                    subtitle: formatKb(stats.memUsedKb),
+                                    percent: stats.memPercent,
+                                    color: AppTheme.usageColor(stats.memPercent),
+                                    icon: "memorychip"
+                                )
+                            }
+
+                            // Memory & Swap Detail
+                            OLEDCard {
+                                HStack {
+                                    Image(systemName: "memorychip")
+                                        .foregroundStyle(AppTheme.emerald)
+                                    Text("Memory & Swap")
+                                        .font(.headline)
+                                    Spacer()
                                 }
 
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Text("Swap").font(.caption.bold())
-                                        Spacer()
-                                        Text(stats.swapTotalKb > 0 ? "\(formatKb(stats.swapUsedKb)) / \(formatKb(stats.swapTotalKb))" : "Không có Swap")
-                                            .font(.caption.monospacedDigit())
-                                    }
-                                    ProgressView(value: stats.swapPercent, total: 100)
-                                        .tint(.purple)
+                                VStack(spacing: 12) {
+                                    UsageBarRow(
+                                        label: "RAM",
+                                        detail: "\(formatKb(stats.memUsedKb)) / \(formatKb(stats.memTotalKb))",
+                                        percent: stats.memPercent,
+                                        color: AppTheme.usageColor(stats.memPercent)
+                                    )
+                                    UsageBarRow(
+                                        label: "Swap",
+                                        detail: stats.swapTotalKb > 0 ? "\(formatKb(stats.swapUsedKb)) / \(formatKb(stats.swapTotalKb))" : "Không có Swap",
+                                        percent: stats.swapPercent,
+                                        color: AppTheme.violet
+                                    )
                                 }
                             }
-                        }
 
-                        // Network
-                        StatCard(title: "Tốc độ mạng", icon: "network", value: "", color: .cyan) {
-                            HStack {
-                                Label(formatSpeed(stats.rxBytesPerSec), systemImage: "arrow.down.circle.fill")
-                                    .font(.subheadline.bold().monospacedDigit())
-                                    .foregroundStyle(.green)
-                                Spacer()
-                                Label(formatSpeed(stats.txBytesPerSec), systemImage: "arrow.up.circle.fill")
-                                    .font(.subheadline.bold().monospacedDigit())
-                                    .foregroundStyle(.cyan)
-                            }
-                            SmoothNetChart(rx: rxHistory, tx: txHistory)
-                                .frame(height: 96)
-                        }
+                            // Network Speed + Smooth Bezier Chart
+                            OLEDCard {
+                                HStack {
+                                    Image(systemName: "network")
+                                        .foregroundStyle(AppTheme.cyan)
+                                    Text("Tốc độ mạng")
+                                        .font(.headline)
+                                    Spacer()
+                                    Text("2s/lần")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
 
-                        // Disks
-                        StatCard(title: "Disk", icon: "internaldrive", value: "\(stats.disks.count) mount", color: .orange) {
-                            VStack(spacing: 10) {
-                                ForEach(stats.disks) { disk in
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        HStack {
-                                            Text(disk.mount)
-                                                .font(.system(.caption, design: .monospaced).bold())
-                                            Spacer()
-                                            Text("\(formatKb(disk.usedKb)) / \(formatKb(disk.totalKb)) (\(Int(disk.percent))%)")
-                                                .font(.caption.monospacedDigit())
+                                HStack(spacing: 12) {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "arrow.down.circle.fill")
+                                            .foregroundStyle(AppTheme.emerald)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text("Tải xuống (RX)")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                            Text(formatSpeed(stats.rxBytesPerSec))
+                                                .font(.subheadline.bold().monospacedDigit())
+                                                .foregroundStyle(AppTheme.emerald)
                                         }
-                                        ProgressView(value: disk.percent, total: 100)
-                                            .tint(barColor(disk.percent))
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(10)
+                                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "arrow.up.circle.fill")
+                                            .foregroundStyle(AppTheme.cyan)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text("Tải lên (TX)")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                            Text(formatSpeed(stats.txBytesPerSec))
+                                                .font(.subheadline.bold().monospacedDigit())
+                                                .foregroundStyle(AppTheme.cyan)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(10)
+                                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                                }
+
+                                SmoothNetChart(rx: rxHistory, tx: txHistory)
+                                    .frame(height: 112)
+                            }
+
+                            // Disks
+                            OLEDCard {
+                                HStack {
+                                    Image(systemName: "internaldrive")
+                                        .foregroundStyle(AppTheme.amber)
+                                    Text("Ổ đĩa (Disk)")
+                                        .font(.headline)
+                                    Spacer()
+                                    Text("\(stats.disks.count) mount")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                VStack(spacing: 12) {
+                                    ForEach(stats.disks) { disk in
+                                        UsageBarRow(
+                                            label: disk.mount,
+                                            detail: "\(formatKb(disk.usedKb)) / \(formatKb(disk.totalKb)) (\(Int(disk.percent))%)",
+                                            percent: disk.percent,
+                                            color: AppTheme.usageColor(disk.percent),
+                                            monospacedLabel: true
+                                        )
                                     }
                                 }
                             }
                         }
+                        .padding(16)
+                    } else {
+                        VStack(spacing: 14) {
+                            Image(systemName: "waveform.path.ecg")
+                                .font(.system(size: 44))
+                                .foregroundStyle(AppTheme.cyan.opacity(0.7))
+                            Text("Chưa chọn server")
+                                .font(.headline)
+                            Text("Chuyển sang tab Hosts để thêm hoặc chọn server.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .padding(.top, 100)
+                        .padding(.horizontal, 32)
                     }
-                    .padding()
-                } else {
-                    VStack(spacing: 10) {
-                        Image(systemName: "waveform.path.ecg")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                        Text("Chọn hoặc thêm server ở tab Hosts.")
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.top, 80)
                 }
             }
             .navigationTitle("Monitor")
@@ -164,12 +247,6 @@ struct StatsView: View {
         }
     }
 
-    private func barColor(_ pct: Double) -> Color {
-        if pct >= 85 { return .red }
-        if pct >= 65 { return .orange }
-        return .green
-    }
-
     private func formatKb(_ kb: Double) -> String {
         let mb = kb / 1024
         if mb < 1024 { return String(format: "%.0f MB", mb) }
@@ -192,35 +269,34 @@ struct StatsView: View {
     }
 }
 
-private struct StatCard<Content: View>: View {
-    let title: String
-    let icon: String
-    let value: String
+private struct UsageBarRow: View {
+    let label: String
+    let detail: String
+    let percent: Double
     let color: Color
-    @ViewBuilder let content: () -> Content
+    var monospacedLabel: Bool = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.subheadline.bold())
-                    .foregroundStyle(color)
-                    .frame(width: 28, height: 28)
-                    .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
-                Text(title).font(.headline)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(label)
+                    .font(monospacedLabel ? .system(.caption, design: .monospaced).bold() : .caption.bold())
                 Spacer()
-                if !value.isEmpty {
-                    Text(value).font(.headline.monospacedDigit()).foregroundStyle(color)
+                Text(detail)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule()
+                        .fill(LinearGradient(colors: [color.opacity(0.75), color], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(0, min(geo.size.width, geo.size.width * CGFloat(percent / 100))))
+                        .animation(.easeOut(duration: 0.35), value: percent)
                 }
             }
-            content()
+            .frame(height: 8)
         }
-        .padding(14)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.white.opacity(0.06), lineWidth: 1)
-        )
     }
 }
 
@@ -232,32 +308,30 @@ private struct SmoothNetChart: View {
         GeometryReader { geo in
             let maxVal = max(1024, (rx + tx).max() ?? 1024)
             ZStack {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color.black.opacity(0.35))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(AppTheme.bg.opacity(0.75))
 
-                // Subtle horizontal grid lines
                 VStack {
-                    Divider().opacity(0.25)
+                    Divider().overlay(Color.white.opacity(0.06))
                     Spacer()
-                    Divider().opacity(0.25)
+                    Divider().overlay(Color.white.opacity(0.06))
                     Spacer()
-                    Divider().opacity(0.25)
+                    Divider().overlay(Color.white.opacity(0.06))
                 }
-                .padding(.vertical, 8)
+                .padding(.vertical, 10)
 
-                // Area fills
                 smoothAreaPath(data: rx, maxVal: maxVal, size: geo.size)
-                    .fill(LinearGradient(colors: [.green.opacity(0.32), .green.opacity(0.0)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [AppTheme.emerald.opacity(0.35), AppTheme.emerald.opacity(0.0)], startPoint: .top, endPoint: .bottom))
                 smoothAreaPath(data: tx, maxVal: maxVal, size: geo.size)
-                    .fill(LinearGradient(colors: [.cyan.opacity(0.28), .cyan.opacity(0.0)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [AppTheme.cyan.opacity(0.30), AppTheme.cyan.opacity(0.0)], startPoint: .top, endPoint: .bottom))
 
-                // Smooth Bezier strokes
                 smoothLinePath(data: rx, maxVal: maxVal, size: geo.size)
-                    .stroke(.green, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                    .stroke(AppTheme.emerald, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                 smoothLinePath(data: tx, maxVal: maxVal, size: geo.size)
-                    .stroke(.cyan, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                    .stroke(AppTheme.cyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(AppTheme.border, lineWidth: 1))
         }
     }
 
@@ -265,7 +339,7 @@ private struct SmoothNetChart: View {
         guard data.count >= 2 else { return [] }
         return data.enumerated().map { idx, val in
             let x = CGFloat(idx) / CGFloat(data.count - 1) * size.width
-            let y = size.height - CGFloat(val / maxVal) * (size.height - 14) - 6
+            let y = size.height - CGFloat(val / maxVal) * (size.height - 16) - 8
             return CGPoint(x: x, y: y)
         }
     }
@@ -279,11 +353,7 @@ private struct SmoothNetChart: View {
                 let prev = pts[i - 1]
                 let curr = pts[i]
                 let midX = (prev.x + curr.x) / 2
-                path.addCurve(
-                    to: curr,
-                    control1: CGPoint(x: midX, y: prev.y),
-                    control2: CGPoint(x: midX, y: curr.y)
-                )
+                path.addCurve(to: curr, control1: CGPoint(x: midX, y: prev.y), control2: CGPoint(x: midX, y: curr.y))
             }
         }
     }
@@ -298,11 +368,7 @@ private struct SmoothNetChart: View {
                 let prev = pts[i - 1]
                 let curr = pts[i]
                 let midX = (prev.x + curr.x) / 2
-                path.addCurve(
-                    to: curr,
-                    control1: CGPoint(x: midX, y: prev.y),
-                    control2: CGPoint(x: midX, y: curr.y)
-                )
+                path.addCurve(to: curr, control1: CGPoint(x: midX, y: prev.y), control2: CGPoint(x: midX, y: curr.y))
             }
             path.addLine(to: CGPoint(x: pts.last!.x, y: size.height))
             path.closeSubpath()
