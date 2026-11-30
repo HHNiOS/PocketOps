@@ -1,0 +1,29 @@
+name: PocketOps
+options:
+  bundleIdPrefix: com.pocketops
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  Citadel:
+    url: https://github.com/orlandos-nl/Citadel.git
+    from: "0.7.0"
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm.git
+    from: "1.2.0"
+targets:
+  PocketOps:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: PocketOps
+    dependencies:
+      - package: Citadel
+      - package: SwiftTerm
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pocketops.app
+        INFOPLIST_FILE: PocketOps/Info.plist
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: "NO"
