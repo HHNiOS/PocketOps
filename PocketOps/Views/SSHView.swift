@@ -257,12 +257,12 @@ final class SSHSessionModel: ObservableObject {
 
         task = Task {
             do {
-                let client = try await SSHConnector.connect(profile: profile)
+                let conn = try await SSHConnector.connectManaged(profile: profile)
                 status = "Đã kết nối"
                 let cols = terminalView?.getTerminal().cols ?? 80
                 let rows = terminalView?.getTerminal().rows ?? 24
 
-                try await client.withPTY(
+                try await conn.client.withPTY(
                     .init(wantReply: true, term: "xterm-256color", terminalCharacterWidth: cols, terminalRowHeight: rows, terminalPixelWidth: 0, terminalPixelHeight: 0, terminalModes: .init([:]))
                 ) { inbound, outbound in
                     await MainActor.run {
@@ -287,7 +287,7 @@ final class SSHSessionModel: ObservableObject {
                     }
                 }
                 await MainActor.run { self.status = "Đã ngắt" }
-                try? await client.close()
+                await conn.close()
             } catch {
                 await MainActor.run {
                     self.status = "Lỗi"

@@ -6,14 +6,15 @@ import NIOSSH
 // Opens a local TCP listener on 127.0.0.1:<ephemeralPort> on iPhone and
 // forwards traffic over the SSH connection to targetHost:targetPort on the remote server.
 final class SSHTunnel: @unchecked Sendable {
-    private var sshClient: SSHClient?
+    private var managedConn: ManagedSSHConnection?
     private var serverChannel: Channel?
     private let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
     private(set) var localPort: Int = 0
 
     func start(profile: ServerProfile, targetHost: String = "127.0.0.1", targetPort: Int) async throws -> Int {
-        let client = try await SSHConnector.connect(profile: profile)
-        self.sshClient = client
+        let conn = try await SSHConnector.connectManaged(profile: profile)
+        self.managedConn = conn
+        let client = conn.client
 
         let bootstrap = ServerBootstrap(group: group)
             .serverChannelOption(ChannelOptions.backlog, value: 16)
@@ -54,12 +55,12 @@ final class SSHTunnel: @unchecked Sendable {
 
     func stop() {
         let sc = serverChannel
-        let cli = sshClient
+        let conn = managedConn
         serverChannel = nil
-        sshClient = nil
+        managedConn = nil
         Task {
             try? await sc?.close()
-            try? await cli?.close()
+            await conn?.close()
             try? await group.shutdownGracefully()
         }
     }

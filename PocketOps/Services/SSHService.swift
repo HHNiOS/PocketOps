@@ -16,8 +16,23 @@ enum SSHServiceError: LocalizedError {
     }
 }
 
+final class ManagedSSHConnection {
+    let client: SSHClient
+    private let cfTunnel: CloudflareTunnel?
+
+    init(client: SSHClient, cfTunnel: CloudflareTunnel?) {
+        self.client = client
+        self.cfTunnel = cfTunnel
+    }
+
+    func close() async {
+        try? await client.close()
+        cfTunnel?.stop()
+    }
+}
+
 enum SSHConnector {
-    static func connect(profile: ServerProfile) async throws -> SSHClient {
+    static func connectManaged(profile: ServerProfile) async throws -> ManagedSSHConnection {
         let authMethod: SSHAuthenticationMethod
         let key = profile.privateKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if !key.isEmpty {
@@ -32,12 +47,35 @@ enum SSHConnector {
             authMethod = .passwordBased(username: profile.username, password: profile.password)
         }
 
-        return try await SSHClient.connect(
-            host: profile.host,
-            port: profile.sshPort,
-            authenticationMethod: authMethod,
-            hostKeyValidator: .acceptAnything(),
-            reconnect: .never
-        )
+        if profile.useCloudflareAccess {
+            let cf = CloudflareTunnel()
+            do {
+                let localPort = try await cf.start(
+                    hostname: profile.host,
+                    clientId: profile.cfClientId,
+                    clientSecret: profile.cfClientSecret
+                )
+                let client = try await SSHClient.connect(
+                    host: "127.0.0.1",
+                    port: localPort,
+                    authenticationMethod: authMethod,
+                    hostKeyValidator: .acceptAnything(),
+                    reconnect: .never
+                )
+                return ManagedSSHConnection(client: client, cfTunnel: cf)
+            } catch {
+                cf.stop()
+                throw error
+            }
+        } else {
+            let client = try await SSHClient.connect(
+                host: profile.host,
+                port: profile.sshPort,
+                authenticationMethod: authMethod,
+                hostKeyValidator: .acceptAnything(),
+                reconnect: .never
+            )
+            return ManagedSSHConnection(client: client, cfTunnel: nil)
+        }
     }
 }

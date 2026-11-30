@@ -125,6 +125,9 @@ private struct HostEditorSheet: View {
     @State private var vncPort: String
     @State private var vncPassword: String
     @State private var vncOverSsh: Bool
+    @State private var useCloudflareAccess: Bool
+    @State private var cfClientId: String
+    @State private var cfClientSecret: String
 
     init(existing: ServerProfile?, onSave: @escaping (ServerProfile) -> Void) {
         self.existing = existing
@@ -138,6 +141,9 @@ private struct HostEditorSheet: View {
         _vncPort = State(initialValue: String(existing?.vncPort ?? 5900))
         _vncPassword = State(initialValue: existing?.vncPassword ?? "")
         _vncOverSsh = State(initialValue: existing?.vncOverSsh ?? true)
+        _useCloudflareAccess = State(initialValue: existing?.useCloudflareAccess ?? false)
+        _cfClientId = State(initialValue: existing?.cfClientId ?? "")
+        _cfClientSecret = State(initialValue: existing?.cfClientSecret ?? "")
     }
 
     var body: some View {
@@ -167,6 +173,19 @@ private struct HostEditorSheet: View {
                     SecureField(ui.t("Mật khẩu VNC", "VNC Password"), text: $vncPassword)
                     Toggle(ui.t("Tunnel VNC qua SSH (khuyên dùng)", "Tunnel VNC over SSH (recommended)"), isOn: $vncOverSsh)
                 }
+                Section("Cloudflare Access (Zero Trust)") {
+                    Toggle(ui.t("Kết nối qua Cloudflare Tunnel", "Connect via Cloudflare Tunnel"), isOn: $useCloudflareAccess)
+                    if useCloudflareAccess {
+                        TextField("CF-Access-Client-Id", text: $cfClientId)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .font(.system(.caption, design: .monospaced))
+                        SecureField("CF-Access-Client-Secret", text: $cfClientSecret)
+                        Text(ui.t("Nhập hostname Cloudflare Tunnel (vd: ssh.domain.com) ở mục IP/Hostname phía trên.", "Enter your Cloudflare Tunnel hostname (e.g. ssh.domain.com) in IP/Hostname above."))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             .navigationTitle(existing == nil ? ui.t("Thêm Server", "Add Server") : ui.t("Chỉnh sửa Server", "Edit Server"))
             .toolbar {
@@ -185,7 +204,10 @@ private struct HostEditorSheet: View {
                             privateKey: privateKey,
                             vncPort: Int(vncPort) ?? 5900,
                             vncPassword: vncPassword,
-                            vncOverSsh: vncOverSsh
+                            vncOverSsh: vncOverSsh,
+                            useCloudflareAccess: useCloudflareAccess,
+                            cfClientId: cfClientId,
+                            cfClientSecret: cfClientSecret
                         )
                         onSave(profile)
                         dismiss()

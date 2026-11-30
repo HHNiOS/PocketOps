@@ -323,9 +323,9 @@ struct FilesView: View {
         isLoading = true
         errorMsg = nil
         do {
-            let client = try await SSHConnector.connect(profile: profile)
-            defer { Task { try? await client.close() } }
-            let list = try await client.withSFTP { sftp in
+            let conn = try await SSHConnector.connectManaged(profile: profile)
+            defer { Task { await conn.close() } }
+            let list = try await conn.client.withSFTP { sftp in
                 try await sftp.listDirectory(atPath: currentPath)
             }
             let mapped = list.flatMap(\.components).compactMap { comp -> RemoteFileItem? in
@@ -354,9 +354,9 @@ struct FilesView: View {
         isLoading = true
         errorMsg = nil
         do {
-            let client = try await SSHConnector.connect(profile: profile)
-            defer { Task { try? await client.close() } }
-            let buf = try await client.withSFTP { sftp in
+            let conn = try await SSHConnector.connectManaged(profile: profile)
+            defer { Task { await conn.close() } }
+            let buf = try await conn.client.withSFTP { sftp in
                 try await sftp.withFile(filePath: item.path, flags: .read) { file in
                     try await file.readAll()
                 }
@@ -386,9 +386,9 @@ struct FilesView: View {
         do {
             let data = try Data(contentsOf: localURL)
             let remotePath = currentPath == "/" ? "/\(localURL.lastPathComponent)" : "\(currentPath)/\(localURL.lastPathComponent)"
-            let client = try await SSHConnector.connect(profile: profile)
-            defer { Task { try? await client.close() } }
-            try await client.withSFTP { sftp in
+            let conn = try await SSHConnector.connectManaged(profile: profile)
+            defer { Task { await conn.close() } }
+            try await conn.client.withSFTP { sftp in
                 try await sftp.withFile(filePath: remotePath, flags: [.write, .create, .truncate]) { file in
                     try await file.write(ByteBuffer(bytes: data))
                 }
@@ -408,9 +408,9 @@ struct FilesView: View {
     private func createFolder(profile: ServerProfile, name: String) async {
         let remotePath = currentPath == "/" ? "/\(name)" : "\(currentPath)/\(name)"
         do {
-            let client = try await SSHConnector.connect(profile: profile)
-            defer { Task { try? await client.close() } }
-            try await client.withSFTP { sftp in
+            let conn = try await SSHConnector.connectManaged(profile: profile)
+            defer { Task { await conn.close() } }
+            try await conn.client.withSFTP { sftp in
                 try await sftp.createDirectory(atPath: remotePath)
             }
             await loadDirectory(profile: profile)
@@ -422,9 +422,9 @@ struct FilesView: View {
     private func openFile(profile: ServerProfile, item: RemoteFileItem) async {
         errorMsg = nil
         do {
-            let client = try await SSHConnector.connect(profile: profile)
-            defer { Task { try? await client.close() } }
-            let buf = try await client.withSFTP { sftp in
+            let conn = try await SSHConnector.connectManaged(profile: profile)
+            defer { Task { await conn.close() } }
+            let buf = try await conn.client.withSFTP { sftp in
                 try await sftp.withFile(filePath: item.path, flags: .read) { file in
                     try await file.readAll()
                 }
@@ -441,9 +441,9 @@ struct FilesView: View {
     private func saveFile(profile: ServerProfile, item: RemoteFileItem) async {
         isSaving = true
         do {
-            let client = try await SSHConnector.connect(profile: profile)
-            defer { Task { try? await client.close() } }
-            try await client.withSFTP { sftp in
+            let conn = try await SSHConnector.connectManaged(profile: profile)
+            defer { Task { await conn.close() } }
+            try await conn.client.withSFTP { sftp in
                 try await sftp.withFile(filePath: item.path, flags: [.write, .create, .truncate]) { file in
                     try await file.write(ByteBuffer(string: fileText))
                 }
@@ -463,9 +463,9 @@ struct FilesView: View {
 
     private func deleteItem(profile: ServerProfile, item: RemoteFileItem) async {
         do {
-            let client = try await SSHConnector.connect(profile: profile)
-            defer { Task { try? await client.close() } }
-            try await client.withSFTP { sftp in
+            let conn = try await SSHConnector.connectManaged(profile: profile)
+            defer { Task { await conn.close() } }
+            try await conn.client.withSFTP { sftp in
                 if item.isDirectory {
                     try await sftp.rmdir(at: item.path)
                 } else {

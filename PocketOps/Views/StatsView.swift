@@ -173,11 +173,11 @@ private struct ServerSummaryRow: View {
         var prevDisk: DiskIOSample?
         var prevDate: Date?
         do {
-            let client = try await SSHConnector.connect(profile: profile)
+            let conn = try await SSHConnector.connectManaged(profile: profile)
             await MainActor.run { isConnected = true }
-            defer { Task { try? await client.close() } }
+            defer { Task { await conn.close() } }
             while !Task.isCancelled {
-                let buf = try await client.executeCommand(StatsParser.command)
+                let buf = try await conn.client.executeCommand(StatsParser.command)
                 let parsed = StatsParser.parse(raw: String(buffer: buf), prevCpu: &prevCpu, prevNet: &prevNet, prevDiskIO: &prevDisk, prevTimestamp: &prevDate)
                 await MainActor.run { self.stats = parsed }
                 try await Task.sleep(for: .seconds(ui.pollIntervalSec))
@@ -387,10 +387,10 @@ struct ServerDetailView: View {
         var prevDisk: DiskIOSample?
         var prevDate: Date?
         do {
-            let client = try await SSHConnector.connect(profile: profile)
-            defer { Task { try? await client.close() } }
+            let conn = try await SSHConnector.connectManaged(profile: profile)
+            defer { Task { await conn.close() } }
             while !Task.isCancelled {
-                let buf = try await client.executeCommand(StatsParser.command)
+                let buf = try await conn.client.executeCommand(StatsParser.command)
                 let parsed = StatsParser.parse(raw: String(buffer: buf), prevCpu: &prevCpu, prevNet: &prevNet, prevDiskIO: &prevDisk, prevTimestamp: &prevDate)
                 await MainActor.run {
                     self.stats = parsed
