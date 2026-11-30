@@ -12,6 +12,7 @@ struct RemoteFileItem: Identifiable {
 
 struct FilesView: View {
     let profile: ServerProfile?
+    @EnvironmentObject var ui: UISettings
 
     @State private var currentPath = "/"
     @State private var items: [RemoteFileItem] = []
@@ -24,7 +25,7 @@ struct FilesView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                AppTheme.bg.ignoresSafeArea()
+                ui.backgroundColor.ignoresSafeArea()
 
                 VStack(spacing: 0) {
                     if let profile {
@@ -35,7 +36,7 @@ struct FilesView: View {
                                 Image(systemName: "arrow.up")
                                     .font(.caption.bold())
                                     .frame(width: 30, height: 30)
-                                    .background(AppTheme.surface, in: Circle())
+                                    .background(Color(.tertiarySystemFill), in: Circle())
                             }
                             .disabled(currentPath == "/")
 
@@ -52,21 +53,21 @@ struct FilesView: View {
                                 Image(systemName: "arrow.clockwise")
                                     .font(.caption.bold())
                                     .frame(width: 30, height: 30)
-                                    .background(AppTheme.surface, in: Circle())
+                                    .background(Color(.tertiarySystemFill), in: Circle())
                             }
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(AppTheme.card)
-                        .overlay(Rectangle().frame(height: 1).foregroundStyle(AppTheme.border), alignment: .bottom)
+                        .background(ui.cardColor)
+                        .overlay(Rectangle().frame(height: 1).foregroundStyle(Color.white.opacity(0.08)), alignment: .bottom)
 
                         if let errorMsg {
                             Text(errorMsg)
                                 .font(.caption)
-                                .foregroundStyle(AppTheme.red)
+                                .foregroundStyle(.red)
                                 .padding(10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(AppTheme.red.opacity(0.12))
+                                .background(Color.red.opacity(0.12))
                         }
 
                         if isLoading {
@@ -84,10 +85,10 @@ struct FilesView: View {
                                 } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: item.isDirectory ? "folder.fill" : "doc.text.fill")
-                                            .foregroundStyle(item.isDirectory ? AppTheme.cyan : .secondary)
+                                            .foregroundStyle(item.isDirectory ? ui.accent : .secondary)
                                             .frame(width: 32, height: 32)
                                             .background(
-                                                (item.isDirectory ? AppTheme.cyan : Color.white).opacity(0.10),
+                                                (item.isDirectory ? ui.accent : Color.white).opacity(0.10),
                                                 in: RoundedRectangle(cornerRadius: 8)
                                             )
                                         VStack(alignment: .leading, spacing: 2) {
@@ -108,7 +109,7 @@ struct FilesView: View {
                                         }
                                     }
                                 }
-                                .listRowBackground(AppTheme.bg)
+                                .listRowBackground(ui.backgroundColor)
                                 .swipeActions(edge: .trailing) {
                                     Button(role: .destructive) {
                                         Task { await deleteItem(profile: profile, item: item) }

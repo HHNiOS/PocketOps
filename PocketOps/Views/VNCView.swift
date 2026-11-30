@@ -27,7 +27,7 @@ struct VNCView: View {
                             .font(.caption2.bold())
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(AppTheme.surface, in: Capsule())
+                            .background(Color(.tertiarySystemFill), in: Capsule())
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -39,7 +39,7 @@ struct VNCView: View {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.caption.bold())
                                 .padding(7)
-                                .background(AppTheme.surface, in: Circle())
+                                .background(Color(.tertiarySystemFill), in: Circle())
                         }
                     }
 

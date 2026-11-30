@@ -5,6 +5,7 @@ import NIO
 
 struct SSHView: View {
     let profile: ServerProfile?
+    @EnvironmentObject var ui: UISettings
     @StateObject private var session = SSHSessionModel()
 
     var body: some View {
@@ -12,7 +13,7 @@ struct SSHView: View {
             HStack(spacing: 10) {
                 StatusPill(
                     text: session.status,
-                    color: session.status == "Đã kết nối" ? AppTheme.emerald : (session.status == "Lỗi" ? AppTheme.red : AppTheme.amber),
+                    color: session.status == "Đã kết nối" ? .green : (session.status == "Lỗi" ? .red : .orange),
                     pulsing: session.status == "Đã kết nối"
                 )
                 Text(profile.map { "\($0.username)@\($0.host)" } ?? "Chưa chọn server")
@@ -26,7 +27,7 @@ struct SSHView: View {
                     Image(systemName: "keyboard.chevron.compact.down")
                         .font(.subheadline)
                         .padding(6)
-                        .background(AppTheme.surface, in: Circle())
+                        .background(Color(.tertiarySystemFill), in: Circle())
                 }
                 Button {
                     if let profile { session.connect(profile: profile) }
@@ -34,18 +35,18 @@ struct SSHView: View {
                     Image(systemName: "arrow.clockwise")
                         .font(.subheadline.bold())
                         .padding(6)
-                        .background(AppTheme.cyan.opacity(0.16), in: Circle())
-                        .foregroundStyle(AppTheme.cyan)
+                        .background(ui.accent.opacity(0.16), in: Circle())
+                        .foregroundStyle(ui.accent)
                 }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(AppTheme.card)
-            .overlay(Rectangle().frame(height: 1).foregroundStyle(AppTheme.border), alignment: .bottom)
+            .background(ui.cardColor)
+            .overlay(Rectangle().frame(height: 1).foregroundStyle(Color.white.opacity(0.08)), alignment: .bottom)
 
-            SwiftTermRepresentable(session: session)
+            SwiftTermRepresentable(session: session, ui: ui)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(AppTheme.bg)
+                .background(Color(ui.terminalTheme.bgUIColor))
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -56,21 +57,21 @@ struct SSHView: View {
                             .font(.system(size: 14, weight: .semibold))
                             .padding(.horizontal, 11)
                             .padding(.vertical, 7)
-                            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 8))
-                            .foregroundStyle(AppTheme.cyan)
+                            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+                            .foregroundStyle(ui.accent)
                     }
-                    KeyButton("ESC") { session.send("\u{1b}") }
-                    KeyButton("TAB") { session.send("\t") }
-                    KeyButton("CTRL", active: session.ctrlSticky) { session.ctrlSticky.toggle() }
-                    KeyButton("↑") { session.send("\u{1b}[A") }
-                    KeyButton("↓") { session.send("\u{1b}[B") }
-                    KeyButton("←") { session.send("\u{1b}[D") }
-                    KeyButton("→") { session.send("\u{1b}[C") }
-                    KeyButton("|") { session.send("|") }
-                    KeyButton("/") { session.send("/") }
-                    KeyButton("~") { session.send("~") }
-                    KeyButton("Ctrl+C") { session.send("\u{03}") }
-                    KeyButton("Paste") {
+                    KeyButton("ESC", accent: ui.accent) { session.send("\u{1b}") }
+                    KeyButton("TAB", accent: ui.accent) { session.send("\t") }
+                    KeyButton("CTRL", active: session.ctrlSticky, accent: ui.accent) { session.ctrlSticky.toggle() }
+                    KeyButton("↑", accent: ui.accent) { session.send("\u{1b}[A") }
+                    KeyButton("↓", accent: ui.accent) { session.send("\u{1b}[B") }
+                    KeyButton("←", accent: ui.accent) { session.send("\u{1b}[D") }
+                    KeyButton("→", accent: ui.accent) { session.send("\u{1b}[C") }
+                    KeyButton("|", accent: ui.accent) { session.send("|") }
+                    KeyButton("/", accent: ui.accent) { session.send("/") }
+                    KeyButton("~", accent: ui.accent) { session.send("~") }
+                    KeyButton("Ctrl+C", accent: ui.accent) { session.send("\u{03}") }
+                    KeyButton("Paste", accent: ui.accent) {
                         if let text = UIPasteboard.general.string {
                             session.send(text)
                         }
@@ -79,10 +80,10 @@ struct SSHView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
             }
-            .background(AppTheme.card)
-            .overlay(Rectangle().frame(height: 1).foregroundStyle(AppTheme.border), alignment: .top)
+            .background(ui.cardColor)
+            .overlay(Rectangle().frame(height: 1).foregroundStyle(Color.white.opacity(0.08)), alignment: .top)
         }
-        .background(AppTheme.bg)
+        .background(ui.backgroundColor)
         .onChange(of: profile?.id) {
             if let profile { session.connect(profile: profile) }
         }
@@ -102,11 +103,13 @@ struct SSHView: View {
 private struct KeyButton: View {
     let title: String
     var active: Bool = false
+    let accent: Color
     let action: () -> Void
 
-    init(_ title: String, active: Bool = false, action: @escaping () -> Void) {
+    init(_ title: String, active: Bool = false, accent: Color, action: @escaping () -> Void) {
         self.title = title
         self.active = active
+        self.accent = accent
         self.action = action
     }
 
@@ -115,7 +118,7 @@ private struct KeyButton: View {
             .font(.system(size: 12, weight: .semibold, design: .monospaced))
             .padding(.horizontal, 11)
             .padding(.vertical, 7)
-            .background(active ? AppTheme.cyan : AppTheme.surface, in: RoundedRectangle(cornerRadius: 8))
+            .background(active ? accent : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
             .foregroundStyle(active ? .black : .primary)
     }
 }
@@ -185,6 +188,7 @@ final class SSHSessionModel: ObservableObject {
 
 private struct SwiftTermRepresentable: UIViewRepresentable {
     @ObservedObject var session: SSHSessionModel
+    @ObservedObject var ui: UISettings
 
     func makeCoordinator() -> Coordinator {
         Coordinator(session: session)
@@ -193,13 +197,26 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
     func makeUIView(context: Context) -> TerminalView {
         let tv = TerminalView(frame: .zero)
         tv.terminalDelegate = context.coordinator
-        tv.nativeBackgroundColor = UIColor(red: 0.008, green: 0.024, blue: 0.090, alpha: 1)
-        tv.nativeForegroundColor = UIColor(red: 0.973, green: 0.980, blue: 0.988, alpha: 1)
+        applyStyle(to: tv)
         session.terminalView = tv
         return tv
     }
 
-    func updateUIView(_ uiView: TerminalView, context: Context) {}
+    func updateUIView(_ uiView: TerminalView, context: Context) {
+        applyStyle(to: uiView)
+    }
+
+    private func applyStyle(to tv: TerminalView) {
+        let theme = ui.terminalTheme
+        tv.nativeBackgroundColor = theme.bgUIColor
+        tv.nativeForegroundColor = theme.fgUIColor
+        let size = CGFloat(ui.terminalFontSize)
+        if let custom = UIFont(name: ui.terminalFontName, size: size) {
+            tv.font = custom
+        } else {
+            tv.font = UIFont.monospacedSystemFont(ofSize: size, weight: .regular)
+        }
+    }
 
     final class Coordinator: NSObject, TerminalViewDelegate {
         let session: SSHSessionModel

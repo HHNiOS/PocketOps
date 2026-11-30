@@ -26,6 +26,20 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
 
+                Section("Terminal (SSH)") {
+                    Picker("Phong cách màu", selection: $ui.terminalThemeRaw) {
+                        ForEach(TerminalTheme.allCases) { t in
+                            Text(t.rawValue).tag(t.rawValue)
+                        }
+                    }
+                    Picker("Kiểu chữ", selection: $ui.terminalFontName) {
+                        Text("Menlo").tag("Menlo")
+                        Text("Courier New").tag("CourierNewPSMT")
+                        Text("SF Mono").tag("SFMono-Regular")
+                    }
+                    Stepper("Cỡ chữ: \(Int(ui.terminalFontSize)) pt", value: $ui.terminalFontSize, in: 10...22, step: 1)
+                }
+
                 Section("Tùy chỉnh các Monitor hiển thị") {
                     Toggle("CPU Matrix & Load (SYS / USER / IOWAIT)", isOn: $ui.showCpuMatrix)
                     Toggle("Memory, Page Cache & Swap", isOn: $ui.showMemoryCache)

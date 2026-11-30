@@ -20,6 +20,34 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     }
 }
 
+enum TerminalTheme: String, CaseIterable, Identifiable {
+    case pureBlack = "Đen thuần (Pure Black)"
+    case matrix = "Matrix Green"
+    case amber = "Amber CRT"
+    case dracula = "Dracula Dark"
+    case solarized = "Solarized Dark"
+
+    var id: String { rawValue }
+
+    var bgUIColor: UIColor {
+        switch self {
+        case .pureBlack, .matrix, .amber: return .black
+        case .dracula: return UIColor(red: 0.11, green: 0.11, blue: 0.15, alpha: 1)
+        case .solarized: return UIColor(red: 0.0, green: 0.169, blue: 0.212, alpha: 1)
+        }
+    }
+
+    var fgUIColor: UIColor {
+        switch self {
+        case .pureBlack: return UIColor(white: 0.95, alpha: 1)
+        case .matrix: return UIColor(red: 0.15, green: 0.95, blue: 0.45, alpha: 1)
+        case .amber: return UIColor(red: 1.0, green: 0.72, blue: 0.15, alpha: 1)
+        case .dracula: return UIColor(red: 0.97, green: 0.97, blue: 0.95, alpha: 1)
+        case .solarized: return UIColor(red: 0.576, green: 0.631, blue: 0.631, alpha: 1)
+        }
+    }
+}
+
 @MainActor
 final class UISettings: ObservableObject {
     @AppStorage("ui_pure_black") var pureBlackBg: Bool = true
@@ -31,6 +59,14 @@ final class UISettings: ObservableObject {
     @AppStorage("mon_network") var showNetwork: Bool = true
     @AppStorage("mon_disk_io") var showDiskIO: Bool = true
     @AppStorage("mon_processes") var showProcesses: Bool = true
+
+    @AppStorage("term_theme") var terminalThemeRaw: String = TerminalTheme.pureBlack.rawValue
+    @AppStorage("term_font_size") var terminalFontSize: Double = 13.0
+    @AppStorage("term_font_name") var terminalFontName: String = "Menlo"
+
+    var terminalTheme: TerminalTheme {
+        TerminalTheme(rawValue: terminalThemeRaw) ?? .pureBlack
+    }
 
     var accent: Color {
         (AccentChoice(rawValue: accentRaw) ?? .coral).color
