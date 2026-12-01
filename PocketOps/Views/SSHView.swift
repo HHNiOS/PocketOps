@@ -18,6 +18,7 @@ struct SSHView: View {
     @State private var tabs: [SSHTabItem] = [SSHTabItem(title: "#1", session: SSHSessionModel())]
     @State private var activeTabID: UUID?
     @State private var showingSnippets = false
+    @State private var selectableBufferText: SelectableBuffer?
 
     private var activeTab: SSHTabItem? {
         tabs.first { $0.id == activeTabID } ?? tabs.first
@@ -98,7 +99,11 @@ struct SSHView: View {
             ZStack {
                 ForEach(tabs) { tab in
                     let isSelected = tab.id == activeTab?.id
-                    SwiftTermRepresentable(session: tab.session, ui: ui)
+                    SwiftTermRepresentable(
+                        session: tab.session,
+                        ui: ui,
+                        onLongPressSelect: { openNativeSelector() }
+                    )
                         .padding(.horizontal, 4)
                         .padding(.top, 4)
                         .padding(.bottom, 6)
@@ -149,8 +154,12 @@ struct SSHView: View {
                     KeyButton("/", accent: ui.accent) { activeTab?.session.send("/") }
                     KeyButton("~", accent: ui.accent) { activeTab?.session.send("~") }
                     KeyButton("Ctrl+C", accent: ui.accent) { activeTab?.session.send("\u{03}") }
+                    KeyButton(ui.t("Chọn chữ", "Select"), accent: ui.accent) {
+                        openNativeSelector()
+                    }
                     KeyButton("Paste", accent: ui.accent) {
                         if let text = UIPasteboard.general.string {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             activeTab?.session.send(text)
                         }
                     }
@@ -189,6 +198,17 @@ struct SSHView: View {
                 activeTab?.session.send(payload)
             }
         }
+        .sheet(item: $selectableBufferText) { item in
+            NativeSelectSheet(text: item.text, ui: ui)
+        }
+    }
+
+    private func openNativeSelector() {
+        guard let tv = activeTab?.session.terminalView else { return }
+        let data = tv.getTerminal().getBufferAsData(kind: .normal, encoding: .utf8)
+        let str = String(data: data, encoding: .utf8) ?? ""
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        selectableBufferText = SelectableBuffer(text: str)
     }
 
     private func addTab() {
@@ -350,9 +370,10 @@ final class SSHSessionModel: ObservableObject {
 private struct SwiftTermRepresentable: UIViewRepresentable {
     @ObservedObject var session: SSHSessionModel
     @ObservedObject var ui: UISettings
+    var onLongPressSelect: (() -> Void)?
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(session: session)
+        Coordinator(session: session, onLongPressSelect: onLongPressSelect)
     }
 
     func makeUIView(context: Context) -> TerminalView {
@@ -361,12 +382,22 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
         tv.contentInsetAdjustmentBehavior = .never
         tv.clipsToBounds = true
         tv.inputAccessoryView = nil
+
+        let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+        longPress.minimumPressDuration = 0.55
+        tv.addGestureRecognizer(longPress)
+
+        let twoFingerTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTwoFingerTap(_:)))
+        twoFingerTap.numberOfTouchesRequired = 2
+        tv.addGestureRecognizer(twoFingerTap)
+
         applyStyle(to: tv)
         session.terminalView = tv
         return tv
     }
 
     func updateUIView(_ uiView: TerminalView, context: Context) {
+        context.coordinator.onLongPressSelect = onLongPressSelect
         applyStyle(to: uiView)
     }
 
@@ -384,7 +415,25 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
 
     final class Coordinator: NSObject, TerminalViewDelegate {
         let session: SSHSessionModel
-        init(session: SSHSessionModel) { self.session = session }
+        var onLongPressSelect: (() -> Void)?
+
+        init(session: SSHSessionModel, onLongPressSelect: (() -> Void)?) {
+            self.session = session
+            self.onLongPressSelect = onLongPressSelect
+        }
+
+        @objc func handleLongPress(_ gr: UILongPressGestureRecognizer) {
+            guard gr.state == .began else { return }
+            Task { @MainActor in onLongPressSelect?() }
+        }
+
+        @objc func handleTwoFingerTap(_ gr: UITapGestureRecognizer) {
+            guard gr.state == .ended else { return }
+            if let text = UIPasteboard.general.string, !text.isEmpty {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                Task { @MainActor in session.send(text) }
+            }
+        }
 
         func send(source: TerminalView, data: ArraySlice<UInt8>) {
             if let str = String(bytes: data, encoding: .utf8) {
@@ -498,6 +547,65 @@ private struct SavedCommandsSheet: View {
     }
 }
 
+private struct SelectableBuffer: Identifiable {
+    let id = UUID()
+    let text: String
+}
+
+private struct NativeSelectSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let text: String
+    @ObservedObject var ui: UISettings
+    @State private var copiedAll = false
+
+    var body: some View {
+        NavigationStack {
+            NativeSelectableTextView(text: text, ui: ui)
+                .ignoresSafeArea(edges: .bottom)
+                .navigationTitle(ui.t("Chọn & Copy", "Select & Copy"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(ui.t("Đóng", "Close")) { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(copiedAll ? ui.t("Đã Copy", "Copied") : ui.t("Copy tất cả", "Copy All")) {
+                            UIPasteboard.general.string = text
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            copiedAll = true
+                        }
+                    }
+                }
+        }
+    }
+}
+
+private struct NativeSelectableTextView: UIViewRepresentable {
+    let text: String
+    @ObservedObject var ui: UISettings
+
+    func makeUIView(context: Context) -> UITextView {
+        let tv = UITextView()
+        tv.isEditable = false
+        tv.isSelectable = true
+        tv.alwaysBounceVertical = true
+        tv.backgroundColor = ui.terminalTheme.bgUIColor
+        tv.textColor = ui.terminalTheme.fgUIColor
+        tv.tintColor = UIColor(ui.accent)
+        let size = CGFloat(ui.terminalFontSize)
+        tv.font = UIFont(name: ui.terminalFontName, size: size) ?? UIFont.monospacedSystemFont(ofSize: size, weight: .regular)
+        tv.text = text
+        DispatchQueue.main.async {
+            if tv.text.count > 0 {
+                tv.scrollRangeToVisible(NSRange(location: tv.text.count - 1, length: 1))
+            }
+        }
+        return tv
+    }
+
+    func updateUIView(_ uiView: UITextView, context: Context) {}
+}
+
 private struct CommandEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     let existing: SavedCommand?
@@ -550,4 +658,63 @@ private struct CommandEditorSheet: View {
             }
         }
     }
+}
+
+private struct SelectableBuffer: Identifiable {
+    let id = UUID()
+    let text: String
+}
+
+private struct NativeSelectSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let text: String
+    @ObservedObject var ui: UISettings
+    @State private var copiedAll = false
+
+    var body: some View {
+        NavigationStack {
+            NativeSelectableTextView(text: text, ui: ui)
+                .ignoresSafeArea(edges: .bottom)
+                .navigationTitle(ui.t("Chọn & Copy", "Select & Copy"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(ui.t("Đóng", "Close")) { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(copiedAll ? ui.t("Đã Copy", "Copied") : ui.t("Copy tất cả", "Copy All")) {
+                            UIPasteboard.general.string = text
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            copiedAll = true
+                        }
+                    }
+                }
+        }
+    }
+}
+
+private struct NativeSelectableTextView: UIViewRepresentable {
+    let text: String
+    @ObservedObject var ui: UISettings
+
+    func makeUIView(context: Context) -> UITextView {
+        let tv = UITextView()
+        tv.isEditable = false
+        tv.isSelectable = true
+        tv.alwaysBounceVertical = true
+        tv.backgroundColor = ui.terminalTheme.bgUIColor
+        tv.textColor = ui.terminalTheme.fgUIColor
+        tv.tintColor = UIColor(ui.accent)
+        let size = CGFloat(ui.terminalFontSize)
+        tv.font = UIFont(name: ui.terminalFontName, size: size) ?? UIFont.monospacedSystemFont(ofSize: size, weight: .regular)
+        tv.text = text
+        DispatchQueue.main.async {
+            if tv.text.count > 0 {
+                tv.scrollRangeToVisible(NSRange(location: tv.text.count - 1, length: 1))
+            }
+        }
+        return tv
+    }
+
+    func updateUIView(_ uiView: UITextView, context: Context) {}
 }
