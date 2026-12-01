@@ -547,65 +547,6 @@ private struct SavedCommandsSheet: View {
     }
 }
 
-private struct SelectableBuffer: Identifiable {
-    let id = UUID()
-    let text: String
-}
-
-private struct NativeSelectSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let text: String
-    @ObservedObject var ui: UISettings
-    @State private var copiedAll = false
-
-    var body: some View {
-        NavigationStack {
-            NativeSelectableTextView(text: text, ui: ui)
-                .ignoresSafeArea(edges: .bottom)
-                .navigationTitle(ui.t("Chọn & Copy", "Select & Copy"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(ui.t("Đóng", "Close")) { dismiss() }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(copiedAll ? ui.t("Đã Copy", "Copied") : ui.t("Copy tất cả", "Copy All")) {
-                            UIPasteboard.general.string = text
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            copiedAll = true
-                        }
-                    }
-                }
-        }
-    }
-}
-
-private struct NativeSelectableTextView: UIViewRepresentable {
-    let text: String
-    @ObservedObject var ui: UISettings
-
-    func makeUIView(context: Context) -> UITextView {
-        let tv = UITextView()
-        tv.isEditable = false
-        tv.isSelectable = true
-        tv.alwaysBounceVertical = true
-        tv.backgroundColor = ui.terminalTheme.bgUIColor
-        tv.textColor = ui.terminalTheme.fgUIColor
-        tv.tintColor = UIColor(ui.accent)
-        let size = CGFloat(ui.terminalFontSize)
-        tv.font = UIFont(name: ui.terminalFontName, size: size) ?? UIFont.monospacedSystemFont(ofSize: size, weight: .regular)
-        tv.text = text
-        DispatchQueue.main.async {
-            if tv.text.count > 0 {
-                tv.scrollRangeToVisible(NSRange(location: tv.text.count - 1, length: 1))
-            }
-        }
-        return tv
-    }
-
-    func updateUIView(_ uiView: UITextView, context: Context) {}
-}
-
 private struct CommandEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     let existing: SavedCommand?
