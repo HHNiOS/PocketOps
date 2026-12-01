@@ -56,6 +56,7 @@ struct PocketOpsApp: App {
             }
             .onChange(of: scenePhase) {
                 if scenePhase == .background && ui.keepAliveInBackground {
+                    BackgroundKeepAlive.shared.start()
                     if bgTaskID == .invalid {
                         bgTaskID = UIApplication.shared.beginBackgroundTask(withName: "PocketOpsKeepAlive") {
                             UIApplication.shared.endBackgroundTask(bgTaskID)
@@ -63,6 +64,7 @@ struct PocketOpsApp: App {
                         }
                     }
                 } else if scenePhase == .active {
+                    BackgroundKeepAlive.shared.stop()
                     if bgTaskID != .invalid {
                         UIApplication.shared.endBackgroundTask(bgTaskID)
                         bgTaskID = .invalid

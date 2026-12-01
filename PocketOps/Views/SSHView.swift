@@ -14,8 +14,10 @@ struct SSHView: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject var store: HostStore
     @EnvironmentObject var ui: UISettings
+    @StateObject private var commandStore = CommandStore()
     @State private var tabs: [SSHTabItem] = [SSHTabItem(title: "#1", session: SSHSessionModel())]
     @State private var activeTabID: UUID?
+    @State private var showingSnippets = false
 
     private var activeTab: SSHTabItem? {
         tabs.first { $0.id == activeTabID } ?? tabs.first
@@ -121,6 +123,19 @@ struct SSHView: View {
                             .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
                             .foregroundStyle(ui.accent)
                     }
+                    Button {
+                        showingSnippets = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "bolt.fill")
+                            Text(ui.t("Lệnh lưu", "Snippets"))
+                        }
+                        .font(.system(size: 12, weight: .semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(ui.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
+                        .foregroundStyle(ui.accent)
+                    }
                     KeyButton("ESC", accent: ui.accent) { activeTab?.session.send("\u{1b}") }
                     KeyButton("TAB", accent: ui.accent) { activeTab?.session.send("\t") }
                     KeyButton("CTRL", active: activeTab?.session.ctrlSticky ?? false, accent: ui.accent) {
@@ -167,6 +182,12 @@ struct SSHView: View {
                 tab.session.connect(profile: profile)
             }
             flushPendingCommand()
+        }
+        .sheet(isPresented: $showingSnippets) {
+            SavedCommandsSheet(commandStore: commandStore, ui: ui) { cmd in
+                let payload = cmd.autoEnter ? "\(cmd.command)\n" : cmd.command
+                activeTab?.session.send(payload)
+            }
         }
     }
 
@@ -391,6 +412,141 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
         func clipboardCopy(source: TerminalView, content: Data) {
             if let str = String(data: content, encoding: .utf8) {
                 UIPasteboard.general.string = str
+            }
+        }
+    }
+}
+
+private struct SavedCommandsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var commandStore: CommandStore
+    @ObservedObject var ui: UISettings
+    let onRun: (SavedCommand) -> Void
+
+    @State private var showingAdd = false
+    @State private var editingCmd: SavedCommand?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(commandStore.commands) { item in
+                    HStack {
+                        Button {
+                            onRun(item)
+                            dismiss()
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(item.title)
+                                        .font(.headline)
+                                        .foregroundStyle(.primary)
+                                    if item.autoEnter {
+                                        Text("↵")
+                                            .font(.caption2.bold())
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(ui.accent.opacity(0.18), in: Capsule())
+                                            .foregroundStyle(ui.accent)
+                                    }
+                                }
+                                Text(item.command)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            editingCmd = item
+                        } label: {
+                            Image(systemName: "pencil")
+                                .foregroundStyle(.secondary)
+                                .padding(8)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .onDelete(perform: commandStore.delete)
+            }
+            .navigationTitle(ui.t("Lệnh đã lưu", "Saved Commands"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ui.t("Đóng", "Close")) { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingAdd = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $showingAdd) {
+                CommandEditorSheet(existing: nil, ui: ui) { newItem in
+                    commandStore.add(newItem)
+                }
+            }
+            .sheet(item: $editingCmd) { item in
+                CommandEditorSheet(existing: item, ui: ui) { updated in
+                    commandStore.update(updated)
+                }
+            }
+        }
+    }
+}
+
+private struct CommandEditorSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let existing: SavedCommand?
+    @ObservedObject var ui: UISettings
+    let onSave: (SavedCommand) -> Void
+
+    @State private var title: String
+    @State private var command: String
+    @State private var autoEnter: Bool
+
+    init(existing: SavedCommand?, ui: UISettings, onSave: @escaping (SavedCommand) -> Void) {
+        self.existing = existing
+        self.ui = ui
+        self.onSave = onSave
+        _title = State(initialValue: existing?.title ?? "")
+        _command = State(initialValue: existing?.command ?? "")
+        _autoEnter = State(initialValue: existing?.autoEnter ?? true)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(ui.t("Tên gợi nhớ (vd: Restart Nginx)", "Title (e.g. Restart Nginx)"), text: $title)
+                TextField(ui.t("Câu lệnh", "Command"), text: $command, axis: .vertical)
+                    .font(.system(.body, design: .monospaced))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .lineLimit(2...5)
+                Toggle(ui.t("Tự động nhấn Enter", "Auto press Enter"), isOn: $autoEnter)
+            }
+            .navigationTitle(existing == nil ? ui.t("Thêm lệnh", "New Command") : ui.t("Sửa lệnh", "Edit Command"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ui.t("Hủy", "Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(ui.t("Lưu", "Save")) {
+                        let cleanCmd = command.trimmingCharacters(in: .newlines)
+                        let item = SavedCommand(
+                            id: existing?.id ?? UUID(),
+                            title: title.trimmingCharacters(in: .whitespaces).isEmpty ? cleanCmd : title.trimmingCharacters(in: .whitespaces),
+                            command: cleanCmd,
+                            autoEnter: autoEnter
+                        )
+                        onSave(item)
+                        dismiss()
+                    }
+                    .disabled(command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
             }
         }
     }

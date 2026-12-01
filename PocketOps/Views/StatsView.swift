@@ -173,23 +173,28 @@ private struct ServerSummaryRow: View {
         if staggerIndex > 0 {
             try? await Task.sleep(for: .milliseconds(staggerIndex * 200))
         }
-        guard !Task.isCancelled else { return }
         var prevCpu: CpuSample?
         var prevNet: NetSample?
         var prevDisk: DiskIOSample?
         var prevDate: Date?
-        do {
-            let conn = try await SSHConnector.connectManaged(profile: profile)
-            await MainActor.run { isConnected = true }
-            defer { Task { await conn.close() } }
-            while !Task.isCancelled {
-                let buf = try await conn.client.executeCommand(StatsParser.command)
-                let parsed = StatsParser.parse(raw: String(buffer: buf), prevCpu: &prevCpu, prevNet: &prevNet, prevDiskIO: &prevDisk, prevTimestamp: &prevDate)
-                await MainActor.run { self.stats = parsed }
-                try await Task.sleep(for: .seconds(ui.pollIntervalSec))
+
+        while !Task.isCancelled {
+            do {
+                let conn = try await SSHConnector.connectManaged(profile: profile)
+                await MainActor.run { isConnected = true }
+                defer { Task { await conn.close() } }
+                while !Task.isCancelled {
+                    let buf = try await conn.client.executeCommand(StatsParser.command)
+                    let parsed = StatsParser.parse(raw: String(buffer: buf), prevCpu: &prevCpu, prevNet: &prevNet, prevDiskIO: &prevDisk, prevTimestamp: &prevDate)
+                    await MainActor.run { self.stats = parsed }
+                    try await Task.sleep(for: .seconds(ui.pollIntervalSec))
+                }
+            } catch is CancellationError {
+                break
+            } catch {
+                await MainActor.run { isConnected = false }
+                try? await Task.sleep(for: .seconds(3))
             }
-        } catch {
-            await MainActor.run { isConnected = false }
         }
     }
 }
@@ -392,22 +397,29 @@ struct ServerDetailView: View {
         var prevNet: NetSample?
         var prevDisk: DiskIOSample?
         var prevDate: Date?
-        do {
-            let conn = try await SSHConnector.connectManaged(profile: profile)
-            defer { Task { await conn.close() } }
-            while !Task.isCancelled {
-                let buf = try await conn.client.executeCommand(StatsParser.command)
-                let parsed = StatsParser.parse(raw: String(buffer: buf), prevCpu: &prevCpu, prevNet: &prevNet, prevDiskIO: &prevDisk, prevTimestamp: &prevDate)
-                await MainActor.run {
-                    self.stats = parsed
-                    self.rxHistory = (self.rxHistory + [parsed.rxBytesPerSec]).suffix(30)
-                    self.txHistory = (self.txHistory + [parsed.txBytesPerSec]).suffix(30)
+
+        while !Task.isCancelled {
+            do {
+                let conn = try await SSHConnector.connectManaged(profile: profile)
+                await MainActor.run { errorMsg = nil }
+                defer { Task { await conn.close() } }
+                while !Task.isCancelled {
+                    let buf = try await conn.client.executeCommand(StatsParser.command)
+                    let parsed = StatsParser.parse(raw: String(buffer: buf), prevCpu: &prevCpu, prevNet: &prevNet, prevDiskIO: &prevDisk, prevTimestamp: &prevDate)
+                    await MainActor.run {
+                        self.errorMsg = nil
+                        self.stats = parsed
+                        self.rxHistory = (self.rxHistory + [parsed.rxBytesPerSec]).suffix(30)
+                        self.txHistory = (self.txHistory + [parsed.txBytesPerSec]).suffix(30)
+                    }
+                    try await Task.sleep(for: .seconds(ui.pollIntervalSec))
                 }
-                try await Task.sleep(for: .seconds(ui.pollIntervalSec))
+            } catch is CancellationError {
+                break
+            } catch {
+                await MainActor.run { errorMsg = error.localizedDescription }
+                try? await Task.sleep(for: .seconds(3))
             }
-        } catch is CancellationError {
-        } catch {
-            await MainActor.run { errorMsg = error.localizedDescription }
         }
     }
 }
