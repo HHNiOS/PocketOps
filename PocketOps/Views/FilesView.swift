@@ -42,6 +42,9 @@ struct FilesView: View {
     @State private var newFolderName = ""
     @State private var showingNewFileAlert = false
     @State private var newFileName = ""
+    @State private var renamingItem: RemoteFileItem?
+    @State private var renameText = ""
+    @State private var showingRenameAlert = false
 
     private let imageExts: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "tiff"]
 
@@ -192,11 +195,28 @@ struct FilesView: View {
                                             Label(ui.t("Sửa file", "Edit File"), systemImage: "pencil")
                                         }
                                     }
+                                    Button {
+                                        renamingItem = item
+                                        renameText = item.name
+                                        showingRenameAlert = true
+                                    } label: {
+                                        Label(ui.t("Đổi tên", "Rename"), systemImage: "character.cursor.ibeam")
+                                    }
                                     Button(role: .destructive) {
                                         Task { await deleteItem(profile: profile, item: item) }
                                     } label: {
                                         Label(ui.t("Xóa", "Delete"), systemImage: "trash")
                                     }
+                                }
+                                .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                    Button {
+                                        renamingItem = item
+                                        renameText = item.name
+                                        showingRenameAlert = true
+                                    } label: {
+                                        Label(ui.t("Đổi tên", "Rename"), systemImage: "pencil")
+                                    }
+                                    .tint(.blue)
                                 }
                                 .swipeActions(edge: .trailing) {
                                     Button(role: .destructive) {
@@ -264,6 +284,18 @@ struct FilesView: View {
                         let full = currentPath == "/" ? "/\(clean)" : "\(currentPath)/\(clean)"
                         fileText = ""
                         editingFile = RemoteFileItem(name: clean, path: full, isDirectory: false, size: 0)
+                    }
+                }
+            }
+            .alert(ui.t("Đổi tên", "Rename"), isPresented: $showingRenameAlert) {
+                TextField(ui.t("Tên mới", "New name"), text: $renameText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button(ui.t("Hủy", "Cancel"), role: .cancel) {}
+                Button(ui.t("Đổi tên", "Rename")) {
+                    let clean = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if let profile, let target = renamingItem, !clean.isEmpty, clean != target.name {
+                        Task { await renameItem(profile: profile, item: target, newName: clean) }
                     }
                 }
             }
@@ -473,6 +505,20 @@ struct FilesView: View {
                 } else {
                     try await sftp.remove(at: item.path)
                 }
+            }
+            await loadDirectory(profile: profile)
+        } catch {
+            await MainActor.run { self.errorMsg = error.localizedDescription }
+        }
+    }
+
+    private func renameItem(profile: ServerProfile, item: RemoteFileItem, newName: String) async {
+        let newPath = currentPath == "/" ? "/\(newName)" : "\(currentPath)/\(newName)"
+        do {
+            let conn = try await SSHConnector.connectManaged(profile: profile)
+            defer { Task { await conn.close() } }
+            try await conn.client.withSFTP { sftp in
+                try await sftp.rename(at: item.path, to: newPath)
             }
             await loadDirectory(profile: profile)
         } catch {
