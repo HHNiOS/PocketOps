@@ -39,29 +39,32 @@ struct StatsView: View {
                     }
                     .background(ui.backgroundColor.ignoresSafeArea())
                 } else {
-                    List {
-                        ForEach(Array(store.hosts.enumerated()), id: \.element.id) { idx, host in
-                            NavigationLink {
-                                ServerDetailView(profile: host)
-                            } label: {
-                                ServerSummaryRow(
-                                    profile: host,
-                                    staggerIndex: idx,
-                                    onOpenSSH: {
-                                        store.activeHostID = host.id
-                                        selectedTab = 1
-                                    },
-                                    onOpenVNC: {
-                                        store.activeHostID = host.id
-                                        selectedTab = 2
-                                    }
-                                )
+                    ScrollView {
+                        LazyVStack(spacing: 12) {
+                            ForEach(Array(store.hosts.enumerated()), id: \.element.id) { idx, host in
+                                NavigationLink {
+                                    ServerDetailView(profile: host)
+                                } label: {
+                                    ServerSummaryRow(
+                                        profile: host,
+                                        staggerIndex: idx,
+                                        onOpenSSH: {
+                                            store.activeHostID = host.id
+                                            selectedTab = 1
+                                        },
+                                        onOpenVNC: {
+                                            store.activeHostID = host.id
+                                            selectedTab = 2
+                                        }
+                                    )
+                                    .padding(14)
+                                    .background(ui.cardColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .listRowBackground(ui.cardColor)
                         }
+                        .padding()
                     }
-                    .listStyle(.insetGrouped)
-                    .scrollContentBackground(.hidden)
                     .background(ui.backgroundColor.ignoresSafeArea())
                 }
             }

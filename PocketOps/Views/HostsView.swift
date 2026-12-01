@@ -9,7 +9,7 @@ struct HostsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Group {
                 if store.hosts.isEmpty {
                     VStack(spacing: 12) {
                         Image(systemName: "server.rack")
@@ -18,12 +18,11 @@ struct HostsView: View {
                         Text(ui.t("Chưa có server nào. Nhấn + để thêm.", "No servers yet. Tap + to add one."))
                             .foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 36)
-                    .listRowBackground(Color.clear)
-                }
-
-                ForEach(store.hosts) { host in
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(ui.backgroundColor.ignoresSafeArea())
+                } else {
+                    List {
+                        ForEach(store.hosts) { host in
                     let isActive = store.activeHostID == host.id
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 12) {
@@ -92,20 +91,22 @@ struct HostsView: View {
                     }
                     .padding(.vertical, 4)
                     .listRowBackground(ui.cardColor)
-                    .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                        Button {
-                            editingHost = host
-                        } label: {
-                            Label(ui.t("Sửa", "Edit"), systemImage: "pencil")
+                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                            Button {
+                                editingHost = host
+                            } label: {
+                                Label(ui.t("Sửa", "Edit"), systemImage: "pencil")
+                            }
+                            .tint(.blue)
                         }
-                        .tint(.blue)
                     }
+                    .onDelete(perform: store.delete)
+                    }
+                    .listStyle(.insetGrouped)
+                    .scrollContentBackground(.hidden)
+                    .background(ui.backgroundColor.ignoresSafeArea())
                 }
-                .onDelete(perform: store.delete)
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(ui.backgroundColor.ignoresSafeArea())
             .navigationTitle("Hosts")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

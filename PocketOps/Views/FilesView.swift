@@ -134,100 +134,91 @@ struct FilesView: View {
                         }
 
                         ScrollViewReader { proxy in
-                            List(items) { item in
-                                Button {
-                                    if item.isDirectory {
-                                        scrollMemory[currentPath] = item.id
-                                        currentPath = item.path
-                                        Task { await loadDirectory(profile: profile) }
-                                    } else if isImageFile(item.name) {
-                                        Task { await openImage(profile: profile, item: item) }
-                                    } else {
-                                        Task { await openFile(profile: profile, item: item) }
-                                    }
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        Image(systemName: iconName(for: item))
-                                            .foregroundStyle(item.isDirectory ? ui.accent : (isImageFile(item.name) ? .purple : .secondary))
-                                            .frame(width: 32, height: 32)
-                                            .background(
-                                                (item.isDirectory ? ui.accent : Color.white).opacity(0.10),
-                                                in: RoundedRectangle(cornerRadius: 8)
-                                            )
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(item.name)
-                                                .font(.subheadline)
-                                                .foregroundStyle(.primary)
-                                            if !item.isDirectory {
-                                                Text(formatBytes(item.size))
-                                                    .font(.caption2.monospacedDigit())
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                        }
-                                        Spacer()
-                                        if item.isDirectory {
-                                            Image(systemName: "chevron.right")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
-                                .id(item.id)
-                                .listRowBackground(ui.backgroundColor)
-                                .contextMenu {
-                                    if item.isDirectory {
-                                        Button {
-                                            cdIntoFolder(item.path)
-                                        } label: {
-                                            Label(ui.t("cd vào thư mục này", "cd into this folder"), systemImage: "terminal")
-                                        }
-                                    } else {
-                                        if isImageFile(item.name) {
+                            ScrollView {
+                                LazyVStack(spacing: 0) {
+                                    ForEach(items) { item in
+                                        VStack(spacing: 0) {
                                             Button {
-                                                Task { await openImage(profile: profile, item: item) }
+                                                if item.isDirectory {
+                                                    scrollMemory[currentPath] = item.id
+                                                    currentPath = item.path
+                                                    Task { await loadDirectory(profile: profile) }
+                                                } else if isImageFile(item.name) {
+                                                    Task { await openImage(profile: profile, item: item) }
+                                                } else {
+                                                    Task { await openFile(profile: profile, item: item) }
+                                                }
                                             } label: {
-                                                Label(ui.t("Xem ảnh", "View Image"), systemImage: "photo")
+                                                HStack(spacing: 12) {
+                                                    Image(systemName: iconName(for: item))
+                                                        .foregroundStyle(item.isDirectory ? ui.accent : (isImageFile(item.name) ? .purple : .secondary))
+                                                        .frame(width: 32, height: 32)
+                                                        .background(
+                                                            (item.isDirectory ? ui.accent : Color.white).opacity(0.10),
+                                                            in: RoundedRectangle(cornerRadius: 8)
+                                                        )
+                                                    VStack(alignment: .leading, spacing: 2) {
+                                                        Text(item.name)
+                                                            .font(.subheadline)
+                                                            .foregroundStyle(.primary)
+                                                        if !item.isDirectory {
+                                                            Text(formatBytes(item.size))
+                                                                .font(.caption2.monospacedDigit())
+                                                                .foregroundStyle(.secondary)
+                                                        }
+                                                    }
+                                                    Spacer()
+                                                    if item.isDirectory {
+                                                        Image(systemName: "chevron.right")
+                                                            .font(.caption)
+                                                            .foregroundStyle(.secondary)
+                                                    }
+                                                }
+                                                .padding(.horizontal, 14)
+                                                .padding(.vertical, 10)
+                                                .contentShape(Rectangle())
                                             }
+                                            .buttonStyle(.plain)
+                                            .contextMenu {
+                                                if item.isDirectory {
+                                                    Button {
+                                                        cdIntoFolder(item.path)
+                                                    } label: {
+                                                        Label(ui.t("cd vào thư mục này", "cd into this folder"), systemImage: "terminal")
+                                                    }
+                                                } else {
+                                                    if isImageFile(item.name) {
+                                                        Button {
+                                                            Task { await openImage(profile: profile, item: item) }
+                                                        } label: {
+                                                            Label(ui.t("Xem ảnh", "View Image"), systemImage: "photo")
+                                                        }
+                                                    }
+                                                    Button {
+                                                        Task { await openFile(profile: profile, item: item) }
+                                                    } label: {
+                                                        Label(ui.t("Sửa file", "Edit File"), systemImage: "pencil")
+                                                    }
+                                                }
+                                                Button {
+                                                    renamingItem = item
+                                                    renameText = item.name
+                                                    showingRenameAlert = true
+                                                } label: {
+                                                    Label(ui.t("Đổi tên", "Rename"), systemImage: "character.cursor.ibeam")
+                                                }
+                                                Button(role: .destructive) {
+                                                    Task { await deleteItem(profile: profile, item: item) }
+                                                } label: {
+                                                    Label(ui.t("Xóa", "Delete"), systemImage: "trash")
+                                                }
+                                            }
+                                            Divider().overlay(Color.white.opacity(0.06)).padding(.leading, 58)
                                         }
-                                        Button {
-                                            Task { await openFile(profile: profile, item: item) }
-                                        } label: {
-                                            Label(ui.t("Sửa file", "Edit File"), systemImage: "pencil")
-                                        }
-                                    }
-                                    Button {
-                                        renamingItem = item
-                                        renameText = item.name
-                                        showingRenameAlert = true
-                                    } label: {
-                                        Label(ui.t("Đổi tên", "Rename"), systemImage: "character.cursor.ibeam")
-                                    }
-                                    Button(role: .destructive) {
-                                        Task { await deleteItem(profile: profile, item: item) }
-                                    } label: {
-                                        Label(ui.t("Xóa", "Delete"), systemImage: "trash")
-                                    }
-                                }
-                                .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                                    Button {
-                                        renamingItem = item
-                                        renameText = item.name
-                                        showingRenameAlert = true
-                                    } label: {
-                                        Label(ui.t("Đổi tên", "Rename"), systemImage: "pencil")
-                                    }
-                                    .tint(.blue)
-                                }
-                                .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) {
-                                        Task { await deleteItem(profile: profile, item: item) }
-                                    } label: {
-                                        Label(ui.t("Xóa", "Delete"), systemImage: "trash")
+                                        .id(item.id)
                                     }
                                 }
                             }
-                            .listStyle(.plain)
-                            .scrollContentBackground(.hidden)
                             .overlay {
                                 if isLoading {
                                     ProgressView(ui.t("Đang tải...", "Loading..."))
