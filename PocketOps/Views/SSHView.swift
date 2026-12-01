@@ -183,6 +183,10 @@ struct SSHView: View {
             if scenePhase == .active {
                 dismissKeyboard()
                 activeTab?.session.terminalView?.setNeedsLayout()
+                if let profile, let tab = activeTab, tab.session.hasConnectedOnce,
+                   tab.session.status == "Đã ngắt" || tab.session.status == "Lỗi" {
+                    tab.session.connect(profile: profile)
+                }
             }
         }
         .onAppear {
@@ -304,6 +308,16 @@ final class SSHSessionModel: ObservableObject {
                 status = "Đã kết nối"
                 let cols = terminalView?.getTerminal().cols ?? 80
                 let rows = terminalView?.getTerminal().rows ?? 24
+
+                // Keep SSH/NAT/Cloudflare tunnel alive every 25s without touching the PTY
+                let keepaliveTask = Task {
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(25))
+                        guard !Task.isCancelled else { break }
+                        _ = try? await conn.client.executeCommand(":")
+                    }
+                }
+                defer { keepaliveTask.cancel() }
 
                 try await conn.client.withPTY(
                     .init(wantReply: true, term: "xterm-256color", terminalCharacterWidth: cols, terminalRowHeight: rows, terminalPixelWidth: 0, terminalPixelHeight: 0, terminalModes: .init([:]))
