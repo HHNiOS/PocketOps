@@ -397,10 +397,6 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
         tv.clipsToBounds = true
         tv.inputAccessoryView = nil
 
-        let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
-        longPress.minimumPressDuration = 0.55
-        tv.addGestureRecognizer(longPress)
-
         let twoFingerTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTwoFingerTap(_:)))
         twoFingerTap.numberOfTouchesRequired = 2
         tv.addGestureRecognizer(twoFingerTap)
@@ -434,11 +430,6 @@ private struct SwiftTermRepresentable: UIViewRepresentable {
         init(session: SSHSessionModel, onLongPressSelect: (() -> Void)?) {
             self.session = session
             self.onLongPressSelect = onLongPressSelect
-        }
-
-        @objc func handleLongPress(_ gr: UILongPressGestureRecognizer) {
-            guard gr.state == .began else { return }
-            Task { @MainActor in onLongPressSelect?() }
         }
 
         @objc func handleTwoFingerTap(_ gr: UITapGestureRecognizer) {
