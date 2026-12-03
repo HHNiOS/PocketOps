@@ -20,11 +20,30 @@ targets:
     dependencies:
       - package: Citadel
       - package: SwiftTerm
+      - target: PocketOpsWidget
+    entitlements:
+      path: PocketOps/PocketOps.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pocketops.app
         INFOPLIST_FILE: PocketOps/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: "NO"
+
+  PocketOpsWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: PocketOpsWidget
+    entitlements:
+      path: PocketOpsWidget/PocketOpsWidget.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pocketops.app.widget
+        INFOPLIST_FILE: PocketOpsWidget/Info.plist
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGNING_ALLOWED: "NO"

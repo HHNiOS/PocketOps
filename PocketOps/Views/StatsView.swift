@@ -189,7 +189,19 @@ private struct ServerSummaryRow: View {
                 while !Task.isCancelled {
                     let buf = try await conn.client.executeCommand(StatsParser.command)
                     let parsed = StatsParser.parse(raw: String(buffer: buf), prevCpu: &prevCpu, prevNet: &prevNet, prevDiskIO: &prevDisk, prevTimestamp: &prevDate)
-                    await MainActor.run { self.stats = parsed }
+                    await MainActor.run {
+                        self.stats = parsed
+                        WidgetSnapshotStore.save(
+                            id: profile.id,
+                            name: profile.name,
+                            host: profile.host,
+                            stats: parsed,
+                            rxText: formatCompactSpeed(parsed.rxBytesPerSec),
+                            txText: formatCompactSpeed(parsed.txBytesPerSec),
+                            memText: "\(formatCompactBytes(parsed.memUsedKb * 1024))/\(formatCompactBytes(parsed.memTotalKb * 1024))",
+                            uptimeText: formatUptime(parsed.uptimeSec)
+                        )
+                    }
                     try await Task.sleep(for: .seconds(ui.pollIntervalSec))
                 }
             } catch is CancellationError {
@@ -414,6 +426,16 @@ struct ServerDetailView: View {
                         self.stats = parsed
                         self.rxHistory = (self.rxHistory + [parsed.rxBytesPerSec]).suffix(30)
                         self.txHistory = (self.txHistory + [parsed.txBytesPerSec]).suffix(30)
+                        WidgetSnapshotStore.save(
+                            id: profile.id,
+                            name: profile.name,
+                            host: profile.host,
+                            stats: parsed,
+                            rxText: formatCompactSpeed(parsed.rxBytesPerSec),
+                            txText: formatCompactSpeed(parsed.txBytesPerSec),
+                            memText: "\(formatCompactBytes(parsed.memUsedKb * 1024))/\(formatCompactBytes(parsed.memTotalKb * 1024))",
+                            uptimeText: formatUptime(parsed.uptimeSec)
+                        )
                     }
                     try await Task.sleep(for: .seconds(ui.pollIntervalSec))
                 }
