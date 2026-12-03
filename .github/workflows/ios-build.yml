@@ -38,6 +38,7 @@ jobs:
         run: |
           mkdir -p build/Payload
           cp -r build/PocketOps.xcarchive/Products/Applications/PocketOps.app build/Payload/
+          ls -la build/Payload/PocketOps.app/PlugIns/ || true
           cd build && zip -r PocketOps-unsigned.ipa Payload
 
       - name: Upload IPA Artifact

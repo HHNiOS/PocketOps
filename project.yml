@@ -21,6 +21,7 @@ targets:
       - package: Citadel
       - package: SwiftTerm
       - target: PocketOpsWidget
+        embed: true
     entitlements:
       path: PocketOps/PocketOps.entitlements
     settings:
@@ -46,4 +47,5 @@ targets:
         INFOPLIST_FILE: PocketOpsWidget/Info.plist
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: "YES"
         CODE_SIGNING_ALLOWED: "NO"
