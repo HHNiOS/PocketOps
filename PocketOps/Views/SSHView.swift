@@ -348,7 +348,8 @@ final class SSHSessionModel: ObservableObject {
             } catch {
                 await MainActor.run {
                     self.status = "Lỗi"
-                    self.terminalView?.feed(text: "\r\n\u{1b}[31m[Error] \(error.localizedDescription)\u{1b}[0m\r\n")
+                    let detail = "\(error.localizedDescription) (\(String(describing: error)))"
+                    self.terminalView?.feed(text: "\r\n\u{1b}[31m[Error] \(detail)\u{1b}[0m\r\n")
                 }
             }
         }

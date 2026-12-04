@@ -60,7 +60,8 @@ enum SSHConnector {
                     port: localPort,
                     authenticationMethod: authMethod,
                     hostKeyValidator: .acceptAnything(),
-                    reconnect: .never
+                    reconnect: .never,
+                    algorithms: .all
                 )
                 return ManagedSSHConnection(client: client, cfTunnel: cf)
             } catch {
@@ -73,7 +74,8 @@ enum SSHConnector {
                 port: profile.sshPort,
                 authenticationMethod: authMethod,
                 hostKeyValidator: .acceptAnything(),
-                reconnect: .never
+                reconnect: .never,
+                algorithms: .all
             )
             return ManagedSSHConnection(client: client, cfTunnel: nil)
         }
