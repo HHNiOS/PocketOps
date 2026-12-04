@@ -39,6 +39,11 @@
     </array>
     <key>NSLocalNetworkUsageDescription</key>
     <string>PocketOps connects to your servers over SSH and VNC.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_ssh._tcp</string>
+        <string>_rfb._tcp</string>
+    </array>
     <key>UIBackgroundModes</key>
     <array>
         <string>audio</string>
