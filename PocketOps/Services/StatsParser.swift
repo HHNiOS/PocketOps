@@ -75,26 +75,25 @@ struct ServerStats {
 
 enum StatsParser {
     static let command = [
-        "OS_TYPE=$(uname -s 2>/dev/null || echo Linux)",
-        "echo '===UNAME==='",
-        "echo $OS_TYPE",
-        "if [ \"$OS_TYPE\" = \"Darwin\" ]; then",
-        "echo '===CPU==='; sysctl -n hw.ncpu 2>/dev/null || echo 1; top -l 1 -n 0 2>/dev/null | grep -i 'CPU usage' || true;",
-        "echo '===MEM==='; sysctl -n hw.memsize 2>/dev/null || echo 0; vm_stat 2>/dev/null || true;",
-        "echo '===DISK==='; df -kP 2>/dev/null || df -k;",
-        "echo '===LOAD==='; sysctl -n vm.loadavg 2>/dev/null || uptime;",
-        "echo '===OS==='; sw_vers -productName 2>/dev/null || echo iOS; sw_vers -productVersion 2>/dev/null || uname -r;",
-        "else",
-        "echo '===CPU==='; head -n 1 /proc/stat; nproc 2>/dev/null || echo 1;",
-        "echo '===MEM==='; cat /proc/meminfo;",
-        "echo '===DISK==='; df -kP;",
-        "echo '===DISKIO==='; cat /proc/diskstats 2>/dev/null | head -n 20;",
-        "echo '===NET==='; cat /proc/net/dev;",
-        "echo '===LOAD==='; cat /proc/loadavg; cat /proc/uptime;",
-        "echo '===OS==='; grep '^PRETTY_NAME=' /etc/os-release 2>/dev/null | cut -d= -f2 | tr -d '\"';",
-        "echo '===PROC==='; ps -eo pid,comm,%cpu,%mem --sort=-%cpu 2>/dev/null | head -n 6;",
-        "fi"
-    ].joined(separator: " ")
+        "echo '===CPU==='",
+        "head -n 1 /proc/stat",
+        "nproc 2>/dev/null || echo 1",
+        "echo '===MEM==='",
+        "cat /proc/meminfo",
+        "echo '===DISK==='",
+        "df -kP",
+        "echo '===DISKIO==='",
+        "cat /proc/diskstats 2>/dev/null | head -n 20",
+        "echo '===NET==='",
+        "cat /proc/net/dev",
+        "echo '===LOAD==='",
+        "cat /proc/loadavg",
+        "cat /proc/uptime",
+        "echo '===OS==='",
+        "grep '^PRETTY_NAME=' /etc/os-release 2>/dev/null | cut -d= -f2 | tr -d '\"'",
+        "echo '===PROC==='",
+        "ps -eo pid,comm,%cpu,%mem --sort=-%cpu 2>/dev/null | head -n 6"
+    ].joined(separator: "; ")
 
     static func parse(
         raw: String,
@@ -119,63 +118,6 @@ enum StatsParser {
         var stats = ServerStats()
         let now = Date()
         let dt = prevTimestamp.map { now.timeIntervalSince($0) } ?? 0
-        let isDarwin = (sections["UNAME"]?.first?.trimmingCharacters(in: .whitespacesAndNewlines) == "Darwin")
-
-        if isDarwin {
-            // Darwin (iOS / macOS)
-            let cpuLines = (sections["CPU"] ?? []).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-            if let c = cpuLines.first.flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }) {
-                stats.cores = max(1, c)
-            }
-            if let usageLine = cpuLines.dropFirst().first {
-                // "CPU usage: 12.5% user, 5.2% sys, 82.3% idle"
-                let nums = usageLine.split(separator: ",").compactMap { part -> Double? in
-                    let digits = part.components(separatedBy: CharacterSet(charactersIn: "0123456789.").inverted).joined()
-                    return Double(digits)
-                }
-                if nums.count >= 3 {
-                    stats.cpuUserPercent = nums[0]
-                    stats.cpuSysPercent = nums[1]
-                    stats.cpuIdlePercent = nums[2]
-                    stats.cpuPercent = max(0, min(100, nums[0] + nums[1]))
-                }
-            }
-
-            let memLines = (sections["MEM"] ?? []).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-            let totalBytes = Double(memLines.first?.trimmingCharacters(in: .whitespaces) ?? "0") ?? 0
-            stats.memTotalKb = totalBytes / 1024
-            var pageSize: Double = 16384
-            var pagesActive: Double = 0
-            var pagesWired: Double = 0
-            var pagesFree: Double = 0
-            for line in memLines.dropFirst() {
-                if line.contains("page size of"), let ps = line.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap({ Double($0) }).first(where: { $0 > 0 }) {
-                    pageSize = ps
-                } else if line.hasPrefix("Pages active:") {
-                    pagesActive = Double(line.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()) ?? 0
-                } else if line.hasPrefix("Pages wired down:") {
-                    pagesWired = Double(line.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()) ?? 0
-                } else if line.hasPrefix("Pages free:") {
-                    pagesFree = Double(line.components(separatedBy: CharacterSet.decimalDigits.inverted).joined()) ?? 0
-                }
-            }
-            let usedKb = ((pagesActive + pagesWired) * pageSize) / 1024
-            stats.memUsedKb = min(stats.memTotalKb, usedKb)
-            stats.memFreeKb = (pagesFree * pageSize) / 1024
-            stats.memPercent = stats.memTotalKb > 0 ? (stats.memUsedKb / stats.memTotalKb) * 100 : 0
-
-            stats.disks = parseDisks(sections["DISK"] ?? [])
-            if let loadLine = (sections["LOAD"] ?? []).first {
-                let nums = loadLine.replacingOccurrences(of: "{", with: "").replacingOccurrences(of: "}", with: "")
-                    .split(whereSeparator: \.isWhitespace).compactMap { Double($0) }
-                if nums.count >= 3 {
-                    stats.load1 = nums[0]; stats.load5 = nums[1]; stats.load15 = nums[2]
-                }
-            }
-            let osParts = (sections["OS"] ?? []).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            stats.osName = osParts.isEmpty ? "iOS / Darwin" : osParts.joined(separator: " ")
-            return stats
-        }
 
         // CPU + Cores
         let cpuLines = (sections["CPU"] ?? []).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }

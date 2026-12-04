@@ -350,57 +350,29 @@ struct FilesView: View {
         do {
             let conn = try await SSHConnector.connectManaged(profile: profile)
             defer { Task { await conn.close() } }
-            var mapped: [RemoteFileItem] = []
-            do {
-                let list = try await conn.client.withSFTP { sftp in
-                    try await sftp.listDirectory(atPath: currentPath)
-                }
-                mapped = list.flatMap(\.components).compactMap { comp -> RemoteFileItem? in
-                    let name = comp.filename
-                    if name == "." || name == ".." { return nil }
-                    let full = currentPath == "/" ? "/\(name)" : "\(currentPath)/\(name)"
-                    let isDir = (comp.attributes.permissions ?? 0) & 0o40000 != 0
-                    return RemoteFileItem(name: name, path: full, isDirectory: isDir, size: comp.attributes.size ?? 0)
-                }
-            } catch {
-                // Fallback to SSH exec (ls -la) when SFTP subsystem is missing (e.g. jailbroken iOS)
-                let escaped = currentPath.replacingOccurrences(of: "'", with: "'\\''")
-                let buf = try await conn.client.executeCommand("ls -laL '\(escaped)' 2>/dev/null || ls -la '\(escaped)'")
-                mapped = parseLsOutput(String(buffer: buf), basePath: currentPath)
+            let list = try await conn.client.withSFTP { sftp in
+                try await sftp.listDirectory(atPath: currentPath)
             }
-            let sorted = mapped.sorted {
+            let mapped = list.flatMap(\.components).compactMap { comp -> RemoteFileItem? in
+                let name = comp.filename
+                if name == "." || name == ".." { return nil }
+                let full = currentPath == "/" ? "/\(name)" : "\(currentPath)/\(name)"
+                let isDir = (comp.attributes.permissions ?? 0) & 0o40000 != 0
+                return RemoteFileItem(name: name, path: full, isDirectory: isDir, size: comp.attributes.size ?? 0)
+            }.sorted {
                 if $0.isDirectory != $1.isDirectory { return $0.isDirectory }
                 return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
             await MainActor.run {
-                self.items = sorted
+                self.items = mapped
                 self.isLoading = false
             }
         } catch {
             await MainActor.run {
-                self.errorMsg = "\(error.localizedDescription) (\(String(describing: error)))"
+                self.errorMsg = error.localizedDescription
                 self.isLoading = false
             }
         }
-    }
-
-    private func parseLsOutput(_ output: String, basePath: String) -> [RemoteFileItem] {
-        var result: [RemoteFileItem] = []
-        for line in output.components(separatedBy: .newlines) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty || trimmed.hasPrefix("total ") { continue }
-            let parts = trimmed.split(maxSplits: 8, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace)
-            guard parts.count >= 9 else { continue }
-            let perms = String(parts[0])
-            let size = UInt64(parts[4]) ?? 0
-            let name = String(parts[8])
-            if name == "." || name == ".." { continue }
-            let cleanName = name.components(separatedBy: " -> ").first ?? name
-            let full = basePath == "/" ? "/\(cleanName)" : "\(basePath)/\(cleanName)"
-            let isDir = perms.hasPrefix("d")
-            result.append(RemoteFileItem(name: cleanName, path: full, isDirectory: isDir, size: size))
-        }
-        return result
     }
 
     private func openImage(profile: ServerProfile, item: RemoteFileItem) async {
@@ -409,16 +381,10 @@ struct FilesView: View {
         do {
             let conn = try await SSHConnector.connectManaged(profile: profile)
             defer { Task { await conn.close() } }
-            let buf: ByteBuffer
-            do {
-                buf = try await conn.client.withSFTP { sftp in
-                    try await sftp.withFile(filePath: item.path, flags: .read) { file in
-                        try await file.readAll()
-                    }
+            let buf = try await conn.client.withSFTP { sftp in
+                try await sftp.withFile(filePath: item.path, flags: .read) { file in
+                    try await file.readAll()
                 }
-            } catch {
-                let escaped = item.path.replacingOccurrences(of: "'", with: "'\\''")
-                buf = try await conn.client.executeCommand("cat '\(escaped)'")
             }
             let data = Data(buf.readableBytesView)
             await MainActor.run {
@@ -483,16 +449,10 @@ struct FilesView: View {
         do {
             let conn = try await SSHConnector.connectManaged(profile: profile)
             defer { Task { await conn.close() } }
-            let buf: ByteBuffer
-            do {
-                buf = try await conn.client.withSFTP { sftp in
-                    try await sftp.withFile(filePath: item.path, flags: .read) { file in
-                        try await file.readAll()
-                    }
+            let buf = try await conn.client.withSFTP { sftp in
+                try await sftp.withFile(filePath: item.path, flags: .read) { file in
+                    try await file.readAll()
                 }
-            } catch {
-                let escaped = item.path.replacingOccurrences(of: "'", with: "'\\''")
-                buf = try await conn.client.executeCommand("cat '\(escaped)'")
             }
             await MainActor.run {
                 self.fileText = String(buffer: buf)
